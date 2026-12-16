@@ -56,17 +56,36 @@ export const FilterPredicateSchema = z.discriminatedUnion("op", [
 ]);
 export type FilterPredicate = z.infer<typeof FilterPredicateSchema>;
 
-export const QueryASTSchema = z.object({
-  metric: MetricNameSchema,
-  method: MetricMethodSchema,
+const queryShape = {
   window: DateWindowSchema,
   comparisonWindow: DateWindowSchema.optional(),
   filters: z.array(FilterPredicateSchema).default([]),
   groupBy: z.array(GroupByDimensionSchema).default([]),
   limit: z.number().int().min(1).max(500).optional(),
-});
+};
 
+/**
+ * Each metric only accepts the aggregation methods that make sense for it,
+ * so nonsense like `sessions` + `ratio_of_sums` (always 1.0) or
+ * `revenue_eur` + `ratio_of_sums` (silently revenue per session) cannot be
+ * expressed. `avg_of_ratios` stays legal for ratio metrics on purpose: it is
+ * a plausible-looking mistake that the Layer-2 linter must catch.
+ */
+export const QueryASTSchema = z.discriminatedUnion("metric", [
+  z.object({
+    metric: z.enum(["checkout_conversion", "shipping_rate", "payment_rate"]),
+    method: z.enum(["ratio_of_sums", "avg_of_ratios"]),
+    ...queryShape,
+  }),
+  z.object({ metric: z.literal("revenue_eur"), method: z.literal("sum"), ...queryShape }),
+  z.object({ metric: z.literal("orders"), method: z.literal("sum"), ...queryShape }),
+  z.object({ metric: z.literal("sessions"), method: z.literal("count"), ...queryShape }),
+]);
+
+/** A validated AST (defaults applied). */
 export type QueryAST = z.infer<typeof QueryASTSchema>;
+/** What callers may pass in before validation (`filters`/`groupBy` optional). */
+export type QueryASTInput = z.input<typeof QueryASTSchema>;
 
 export const RATIO_METRICS: ReadonlySet<MetricName> = new Set([
   "checkout_conversion",

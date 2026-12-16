@@ -5,6 +5,7 @@ import {
   type GroupByDimension,
   type MetricName,
   type QueryAST,
+  type QueryASTInput,
   QueryASTSchema,
 } from "./schema.js";
 
@@ -117,7 +118,7 @@ function compileSingleWindowSelect(ast: QueryAST, window: DateWindow, indent = "
  * Pure, deterministic QueryAST -> DuckDB SQL compiler.
  * Validates the AST with Zod before emitting SQL.
  */
-export function compileAstToSql(rawAst: QueryAST): CompiledQuery {
+export function compileAstToSql(rawAst: QueryASTInput): CompiledQuery {
   const ast = QueryASTSchema.parse(rawAst);
   const dims = ast.groupBy.map((d) => COLUMN_MAP[d]);
   const orderClause = dims.length > 0 ? `\nORDER BY ${dims.join(", ")}` : "";

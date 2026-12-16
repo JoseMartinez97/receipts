@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import * as duckdb from "@duckdb/duckdb-wasm/blocking";
 import { compileAstToSql } from "../ast/compiler.js";
-import type { QueryAST } from "../ast/schema.js";
+import type { QueryASTInput } from "../ast/schema.js";
 import { DEFAULT_SOCARRAT_SEED, generateSocarratDataset } from "../dataset/socarrat.js";
 import type { InitResponsePayload, QueryExecutionResult, SqlRow } from "./protocol.js";
 
@@ -18,7 +18,7 @@ function normalizeCellValue(val: unknown): string | number | boolean | null {
 
 export interface NodeDuckDbSession {
   readonly initInfo: InitResponsePayload;
-  queryAst(ast: QueryAST): QueryExecutionResult;
+  queryAst(ast: QueryASTInput): QueryExecutionResult;
   querySql(sql: string): QueryExecutionResult;
   close(): void;
 }
@@ -86,7 +86,7 @@ export async function createNodeDuckDbSession(
   return {
     initInfo,
     querySql,
-    queryAst(ast: QueryAST): QueryExecutionResult {
+    queryAst(ast: QueryASTInput): QueryExecutionResult {
       const compiled = compileAstToSql(ast);
       return querySql(compiled.sql);
     },

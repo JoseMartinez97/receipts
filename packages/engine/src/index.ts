@@ -13,6 +13,7 @@ export {
   type MetricName,
   MetricNameSchema,
   type QueryAST,
+  type QueryASTInput,
   QueryASTSchema,
   RATIO_METRICS,
   windowLengthDays,

@@ -1,4 +1,4 @@
-import type { QueryAST } from "../ast/schema.js";
+import type { QueryASTInput } from "../ast/schema.js";
 import type {
   InitResponsePayload,
   QueryExecutionResult,
@@ -8,7 +8,7 @@ import type {
 
 export interface DuckDbWorkerClient {
   init(seed?: number): Promise<InitResponsePayload>;
-  queryAst(ast: QueryAST): Promise<QueryExecutionResult>;
+  queryAst(ast: QueryASTInput): Promise<QueryExecutionResult>;
   querySql(sql: string): Promise<QueryExecutionResult>;
   dispose(): Promise<void>;
 }
@@ -63,7 +63,7 @@ export function createDuckDbWorkerClient(worker: Worker): DuckDbWorkerClient {
       throw new Error("Unexpected response type for init");
     },
 
-    async queryAst(ast: QueryAST): Promise<QueryExecutionResult> {
+    async queryAst(ast: QueryASTInput): Promise<QueryExecutionResult> {
       const id = `req_${nextId++}`;
       const res = await send({ id, type: "query_ast", ast });
       if (res.ok && res.type === "query") {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileAstToSql, DATASET_WINDOWS } from "../src/index.js";
+import { compileAstToSql, DATASET_WINDOWS, QueryASTSchema } from "../src/index.js";
 
 describe("compileAstToSql", () => {
   it("compiles a valid ratio_of_sums query with filters", () => {
@@ -66,5 +66,24 @@ describe("compileAstToSql", () => {
         groupBy: [],
       }),
     ).toThrow();
+  });
+});
+
+describe("QueryASTSchema metric/method contract", () => {
+  const base = { window: DATASET_WINDOWS.current };
+
+  it.each([
+    ["sessions", "ratio_of_sums"],
+    ["revenue_eur", "ratio_of_sums"],
+    ["orders", "avg_of_ratios"],
+    ["checkout_conversion", "sum"],
+  ])("rejects %s with %s", (metric, method) => {
+    expect(() => QueryASTSchema.parse({ ...base, metric, method })).toThrow();
+  });
+
+  it("keeps avg_of_ratios legal for ratio metrics so the linter can catch it", () => {
+    expect(() =>
+      QueryASTSchema.parse({ ...base, metric: "checkout_conversion", method: "avg_of_ratios" }),
+    ).not.toThrow();
   });
 });

@@ -1,4 +1,4 @@
-import type { QueryAST } from "../ast/schema.js";
+import type { QueryASTInput } from "../ast/schema.js";
 
 export type SqlRow = Record<string, string | number | boolean | null>;
 
@@ -17,7 +17,7 @@ export interface InitResponsePayload {
 
 export type WorkerRequest =
   | { readonly id: string; readonly type: "init"; readonly seed?: number }
-  | { readonly id: string; readonly type: "query_ast"; readonly ast: QueryAST }
+  | { readonly id: string; readonly type: "query_ast"; readonly ast: QueryASTInput }
   | { readonly id: string; readonly type: "query_sql"; readonly sql: string }
   | { readonly id: string; readonly type: "dispose" };
 

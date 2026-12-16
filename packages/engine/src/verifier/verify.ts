@@ -122,6 +122,7 @@ function matchesAtWrittenPrecision(token: string, value: number): boolean {
 function checkProseGrounding(
   claim: StructuredClaim,
   verifiedValue: number | null,
+  layer1Row?: SqlRow,
 ): VerificationIssue[] {
   const windows = [claim.ast.window, claim.ast.comparisonWindow].filter(
     (w): w is NonNullable<typeof w> => w !== undefined,
@@ -141,8 +142,18 @@ function checkProseGrounding(
   }
 
   const proseWithoutDates = claim.prose.replace(ISO_DATE_RE, " ");
+  const comparisonEndpointValues: number[] = [];
+  if (verifiedValue !== null && claim.ast.comparisonWindow && layer1Row) {
+    const scale = RATIO_METRICS.has(claim.ast.metric) ? 100 : 1;
+    const baseVal = toNumber(layer1Row["baseline_value"]);
+    const currVal = toNumber(layer1Row["current_value"]);
+    if (baseVal !== null) comparisonEndpointValues.push(baseVal * scale);
+    if (currVal !== null) comparisonEndpointValues.push(currVal * scale);
+  }
+
   const groundedValues = [
     ...(verifiedValue === null ? [] : [displayScale(verifiedValue, claim.unit)]),
+    ...comparisonEndpointValues,
     ...windows.map(windowLengthDays),
   ];
 
@@ -390,7 +401,11 @@ export async function verifyClaim(
   const simpsonFindings = await findSimpsonParadoxes(claim.ast, executor, layer1Result);
   const layer2 = [...lintAstMethodology(claim.ast), ...simpsonFindings.map((f) => f.issue)];
   const layer3 = [
-    ...checkProseGrounding(claim, layer1.issues.length === 0 ? layer1.actual : null),
+    ...checkProseGrounding(
+      claim,
+      layer1.issues.length === 0 ? layer1.actual : null,
+      layer1Result.rows[0],
+    ),
     ...checkCausalProse(claim.prose, simpsonFindings),
   ];
 

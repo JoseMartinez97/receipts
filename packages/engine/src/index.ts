@@ -53,13 +53,12 @@ export {
 } from "./verifier/schema.js";
 export { type AstExecutor, verifyClaim } from "./verifier/verify.js";
 export {
-  createDuckDbWorkerClient,
-  type DuckDbWorkerClient,
-} from "./worker/client.js";
+  type BrowserDuckDbOptions,
+  type BrowserDuckDbSession,
+  createBrowserDuckDbSession,
+} from "./worker/browser-executor.js";
 export type {
   InitResponsePayload,
   QueryExecutionResult,
   SqlRow,
-  WorkerRequest,
-  WorkerResponse,
 } from "./worker/protocol.js";

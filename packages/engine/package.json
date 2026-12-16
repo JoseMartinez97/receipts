@@ -7,10 +7,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./worker": {
-      "types": "./dist/worker/duckdb.worker.d.ts",
-      "import": "./dist/worker/duckdb.worker.js"
-    },
     "./node": {
       "types": "./dist/worker/node-executor.d.ts",
       "import": "./dist/worker/node-executor.js"

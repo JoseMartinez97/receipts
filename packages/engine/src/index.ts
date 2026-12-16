@@ -46,6 +46,7 @@ export {
   type NLParseResult,
   parseNaturalLanguageToAst,
 } from "./nl/parser.js";
+export { buildClaimFromResult } from "./verifier/claim-builder.js";
 export {
   detectSimpsonParadox,
   lintAstMethodology,

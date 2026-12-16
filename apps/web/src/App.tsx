@@ -1,20 +1,22 @@
 import {
   type BrowserDuckDbSession,
+  buildClaimFromResult,
   compileSourceRowsSql,
   DEFAULT_DEMO_QUESTION,
   deserializeQueryStateFromParams,
-  findSimpsonParadoxes,
   type GroupByDimension,
   type InitResponsePayload,
   lintAstMethodology,
   parseNaturalLanguageToAst,
   type QueryAST,
   type QueryExecutionResult,
-  type SimpsonFinding,
   type SqlRow,
+  type StructuredClaim,
   serializeQueryStateToParams,
   type UrlSurfaceMode,
   type VerificationIssue,
+  type VerificationResult,
+  verifyClaim,
 } from "@receipts/engine";
 import { useEffect, useRef, useState } from "react";
 import { InspectorPanel } from "./components/InspectorPanel.js";
@@ -66,7 +68,8 @@ export function App() {
   const [sourceRows, setSourceRows] = useState<SqlRow[]>([]);
   const [sourceRowsDurationMs, setSourceRowsDurationMs] = useState<number | null>(null);
   const [issues, setIssues] = useState<VerificationIssue[]>([]);
-  const [simpsonFindings, setSimpsonFindings] = useState<SimpsonFinding[]>([]);
+  const [activeClaim, setActiveClaim] = useState<StructuredClaim | null>(null);
+  const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [queryLoading, setQueryLoading] = useState<boolean>(true);
 
   const promptInputRef = useRef<HTMLInputElement>(null);
@@ -133,16 +136,29 @@ export function App() {
           session.querySql(compileSourceRowsSql(ast, 25)),
         ]);
 
-        const lintIssues = lintAstMethodology(ast);
-        const findings = await findSimpsonParadoxes(ast, session, mainRes);
-        const nextIssues: VerificationIssue[] = [...lintIssues, ...findings.map((f) => f.issue)];
+        let nextClaim: StructuredClaim | null = null;
+        let nextVerification: VerificationResult | null = null;
+        let nextIssues: VerificationIssue[] = [];
+
+        if (ast.groupBy.length === 0) {
+          nextClaim = buildClaimFromResult(ast, mainRes);
+          if (nextClaim) {
+            nextVerification = await verifyClaim(nextClaim, session);
+            nextIssues = [...nextVerification.issues];
+          } else {
+            nextIssues = lintAstMethodology(ast);
+          }
+        } else {
+          nextIssues = lintAstMethodology(ast);
+        }
 
         if (cancelled) return;
         setResult(mainRes);
         setSourceRows(sampleRes.rows);
         setSourceRowsDurationMs(sampleRes.durationMs);
+        setActiveClaim(nextClaim);
+        setVerification(nextVerification);
         setIssues(nextIssues);
-        setSimpsonFindings(findings);
       } catch (err: unknown) {
         if (cancelled) return;
         setEngineError(err instanceof Error ? err.message : String(err));
@@ -303,8 +319,9 @@ export function App() {
             <ResultsView
               ast={ast}
               result={result}
+              claim={activeClaim}
+              verification={verification}
               issues={issues}
-              simpsonFindings={simpsonFindings}
               loading={queryLoading}
               error={engineError}
               onBreakDownBy={handleBreakDownBy}

@@ -1,9 +1,11 @@
 import type {
+  FilterField,
   GroupByDimension,
   QueryAST,
   QueryExecutionResult,
-  SimpsonFinding,
+  StructuredClaim,
   VerificationIssue,
+  VerificationResult,
 } from "@receipts/engine";
 import {
   formatAbsoluteDelta,
@@ -19,11 +21,18 @@ import {
 interface ResultsViewProps {
   readonly ast: QueryAST;
   readonly result: QueryExecutionResult | null;
+  readonly claim: StructuredClaim | null;
+  readonly verification: VerificationResult | null;
   readonly issues: readonly VerificationIssue[];
-  readonly simpsonFindings: readonly SimpsonFinding[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly onBreakDownBy: (dimension: GroupByDimension) => void;
+}
+
+function extractSimpsonDimension(issue: VerificationIssue): FilterField | null {
+  if (issue.code !== "SIMPSON_PARADOX") return null;
+  const match = /^By (device|market|product_line):/.exec(issue.message);
+  return (match?.[1] as FilterField | undefined) ?? null;
 }
 
 function formatDimensionCell(dimension: GroupByDimension, raw: string): string {
@@ -35,12 +44,15 @@ function formatDimensionCell(dimension: GroupByDimension, raw: string): string {
 export function ResultsView({
   ast,
   result,
+  claim,
+  verification,
   issues,
-  simpsonFindings,
   loading,
   error,
   onBreakDownBy,
 }: ResultsViewProps) {
+  void claim;
+  void verification;
   const groupDim = ast.groupBy[0];
   const isComparison = Boolean(ast.comparisonWindow);
 
@@ -205,10 +217,7 @@ export function ResultsView({
       )}
 
       {issues.map((issue) => {
-        const finding =
-          issue.code === "SIMPSON_PARADOX"
-            ? simpsonFindings.find((f) => f.issue.message === issue.message)
-            : undefined;
+        const simpsonDim = extractSimpsonDimension(issue);
         return (
           <div
             key={`${issue.code}-${issue.message}`}
@@ -222,13 +231,9 @@ export function ResultsView({
               </p>
               <p className="banner-body">{issue.message}</p>
             </div>
-            {finding && !groupDim && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onBreakDownBy(finding.dimension)}
-              >
-                Break down by {finding.dimension.replaceAll("_", " ")} →
+            {simpsonDim && !groupDim && (
+              <button type="button" className="btn" onClick={() => onBreakDownBy(simpsonDim)}>
+                Break down by {simpsonDim.replaceAll("_", " ")} →
               </button>
             )}
           </div>

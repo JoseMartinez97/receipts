@@ -16,8 +16,8 @@ The Milestone 1 draft wrapped DuckDB-WASM inside a custom Web Worker (`duckdb.wo
 Remove the wrapper worker (`duckdb.worker.ts` and `client.ts`) and expose `createBrowserDuckDbSession({ bundles, seed })` directly from `@receipts/engine`.
 
 - The browser app (`apps/web`) imports the DuckDB-WASM `.wasm` and `.worker.js` files as local Vite static URLs (`?url`) and passes them as `DuckDBBundles` to `createBrowserDuckDbSession`.
-- `createBrowserDuckDbSession` instantiates a single `Worker(bundle.mainWorker)` and `new AsyncDuckDB(logger, worker)`, seeds `checkout_sessions`, and implements `AstExecutor` directly.
-- Zero requests are made to external CDNs; all WASM assets are served from the app's own origin.
+- `createBrowserDuckDbSession` instantiates a single `Worker(bundle.mainWorker)` and `new AsyncDuckDB(logger, worker)`, seeds `checkout_sessions` via built-in `read_csv` (avoiding DuckDB's remote `json` extension autoload from `extensions.duckdb.org`), and implements `AstExecutor` directly.
+- Zero requests are made to external CDNs or extension servers; all WASM assets are served from the app's own origin (asserted in the Playwright browser E2E test).
 
 ## Consequences
 

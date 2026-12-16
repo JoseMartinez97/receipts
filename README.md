@@ -6,7 +6,7 @@ LLMs are great at explaining data and terrible at being trusted with numbers. `r
 
 The demo data is **Socarrat & Co.**, a fictional shop selling Valencian paella pans in 10 EU markets: a seeded, reproducible checkout funnel of 25,525 sessions.
 
-> **Status:** Milestone 1 (engine + verifier) is done. The UI — thermal receipts, Liar Mode, the editable query sentence — comes in Milestones 2–3. The browser Web Worker path exists but is not covered by tests yet; all tests run the same SQL on DuckDB-WASM in Node.
+> **Status:** Milestones 1 and 2 (engine, verifier, and local-first Vite workbench) are done. The browser DuckDB-WASM path is covered by a Playwright E2E test with zero external network requests. Thermal receipts, Liar Mode, and the LLM adapter come in Milestone 3.
 
 ---
 
@@ -65,11 +65,16 @@ flowchart LR
   L3 --> R
 ```
 
+- **[`apps/web`](./apps/web)** — Vite + React 19 + strict TypeScript workbench.
+  - Serves DuckDB-WASM locally via Vite `?url` assets (no CDN, no remote extension downloads; see [ADR 0002](./docs/decisions/0002-direct-async-duckdb-local-wasm.md)).
+  - Deterministic NL → AST prompt bar, editable query sentence, SQL/AST/Source Rows inspector, shareable URL state, and `Editorial` / `Compact` surface toggle.
+  - Browser path verified end-to-end with Playwright (`pnpm test:e2e`).
 - **[`packages/engine`](./packages/engine)** — no UI dependencies.
   - `dataset/` — Mulberry32-seeded generator. Germany contains a real Simpson's paradox; its realised values are pinned in tests.
-  - `ast/` — `QueryAST` is a discriminated union on `metric`, so each metric only accepts methods that make sense (`sessions` + `ratio_of_sums` cannot be expressed). The compiler emits SQL from whitelisted identifiers and escaped literals only.
+  - `ast/` — `QueryAST` is a discriminated union on `metric`, so each metric only accepts methods that make sense (`sessions` + `ratio_of_sums` cannot be expressed). The compiler emits SQL from whitelisted identifiers and escaped literals only; `url.ts` serializes and validates shareable query links.
+  - `nl/` — deterministic English NL → AST parser.
   - `verifier/` — `verifyClaim()` and the three layers above.
-  - `worker/` — typed RPC client for the browser worker, plus a Node runner used by tests and benchmarks.
+  - `worker/` — `createBrowserDuckDbSession()` (direct `AsyncDuckDB`) plus a Node runner used by tests and benchmarks.
 - **[`packages/tokens`](./packages/tokens)** — design tokens for the two surfaces (`receipt` and dense `compact` table), with `prefers-reduced-motion` handled in the generated CSS.
 
 TypeScript runs with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature`. CI runs Biome, typecheck, tests and build on every PR.
@@ -96,12 +101,13 @@ Cold start (generate data + load into DuckDB): ~700 ms.
 ```bash
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm test:e2e
 pnpm bench
 ```
 
 ## Roadmap
 
 - [x] **1 · Engine** — monorepo, tokens, seeded dataset, typed AST and SQL compiler, DuckDB-WASM runner, three-layer verifier, tests, CI.
-- [ ] **2 · Product** — Vite app; editable query sentence; inspector (SQL, AST, rows); shareable URLs; compact mode; deterministic NL → AST. Simplify the worker setup and bundle DuckDB locally instead of loading it from a CDN.
+- [x] **2 · Product** — Vite app; editable query sentence; inspector (SQL, AST, rows); shareable URLs; compact mode; deterministic NL → AST; direct `AsyncDuckDB` with locally bundled WASM and Playwright browser E2E.
 - [ ] **3 · Receipts & Liar Mode** — LLM adapter returning structured claims, thermal receipt UI with stamps, Tear & Pin (`P`), Liar Mode with four real analytical traps, evals in CI.
-- [ ] **4 · Launch** — Playwright + accessibility checks, demo GIF, live deploy, write-up and a 90-second walkthrough.
+- [ ] **4 · Launch** — full Playwright + accessibility checks, demo GIF, live deploy, write-up and a 90-second walkthrough.

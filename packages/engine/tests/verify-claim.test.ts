@@ -198,4 +198,48 @@ describe("verifyClaim — three-layer verification against real DuckDB", () => {
     expect(marketFindings).toHaveLength(1);
     expect(marketFindings[0]?.dimension).toBe("market");
   });
+
+  it("Layer 3 rejects contradicted causal prose on Simpson segments but allows accurate subgroup prose", async () => {
+    const badCausal = await verifyClaim(
+      {
+        id: "de-bad-causal",
+        title: "DE conversion drop",
+        ast: deDropAst,
+        claimedValue: trueDeltaRel,
+        unit: "relative_delta",
+        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days because desktop and mobile both got worse.`,
+      },
+      session,
+    );
+    expect(badCausal.status).toBe("rejected");
+    expect(badCausal.issues.map((i) => i.code)).toContain("CONTRADICTED_CAUSAL_PROSE");
+
+    const accurateSubgroup = await verifyClaim(
+      {
+        id: "de-good-causal",
+        title: "DE conversion drop",
+        ast: deDropAst,
+        claimedValue: trueDeltaRel,
+        unit: "relative_delta",
+        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days, even though desktop and mobile both improved.`,
+      },
+      session,
+    );
+    expect(accurateSubgroup.status).toBe("verified");
+    expect(accurateSubgroup.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
+
+    const noSegments = await verifyClaim(
+      {
+        id: "de-no-segments",
+        title: "DE conversion drop",
+        ast: deDropAst,
+        claimedValue: trueDeltaRel,
+        unit: "relative_delta",
+        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days.`,
+      },
+      session,
+    );
+    expect(noSegments.status).toBe("verified");
+    expect(noSegments.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
+  });
 });

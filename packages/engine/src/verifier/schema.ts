@@ -13,6 +13,7 @@ export const ViolationCodeSchema = z.enum([
   "SIMPSON_PARADOX",
   // Layer 3 — prose grounding
   "UNGROUNDED_PROSE_NUMBER",
+  "CONTRADICTED_CAUSAL_PROSE",
 ]);
 export type ViolationCode = z.infer<typeof ViolationCodeSchema>;
 

@@ -93,8 +93,8 @@ export async function buildLiarTraps(executor: AstExecutor): Promise<LiarTrapFix
       label: "Trap 2/4 · Simpson's paradox",
       analystQuote: simpsonQuote,
       explanation:
-        "The aggregate drop is real, so the receipt verifies — but the causal story is false. Both desktop and mobile actually improved; mobile traffic share surged from 26% to 75%, pulling the blended average down.",
-      expectedStamp: "VERIFIED WITH CAVEATS",
+        "The aggregate drop is real, so Layer 1 passes — but Layer 2 flags Simpson's paradox and Layer 3 rejects the false causal claim: both desktop and mobile actually improved while mobile traffic share surged from 26% to 75%.",
+      expectedStamp: "REJECTED",
       claim: StructuredClaimSchema.parse({
         id: "liar-simpson-paradox",
         title: "DE checkout conversion drop",

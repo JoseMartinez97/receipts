@@ -31,9 +31,9 @@ describe("Liar Mode deterministic traps", () => {
     expect(avg?.correctedSql).not.toContain("AVG(daily_value)");
 
     const simpson = results.get("simpson_paradox");
-    expect(simpson?.status).toBe("verified");
+    expect(simpson?.status).toBe("rejected");
     expect(simpson?.issues.map((i) => i.code)).toContain("SIMPSON_PARADOX");
-    expect(simpson?.issues.every((i) => i.severity === "warning")).toBe(true);
+    expect(simpson?.issues.map((i) => i.code)).toContain("CONTRADICTED_CAUSAL_PROSE");
 
     const windows = results.get("incomparable_windows");
     expect(windows?.status).toBe("rejected");

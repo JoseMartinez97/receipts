@@ -166,6 +166,90 @@ function checkProseGrounding(
 export interface SimpsonFinding {
   readonly dimension: FilterField;
   readonly issue: VerificationIssue;
+  readonly subgroups: readonly SubgroupDelta[];
+}
+
+const SEGMENT_SYNONYMS: Record<string, RegExp> = {
+  desktop: /\bdesktop\b/i,
+  mobile: /\bmobile\b/i,
+  DE: /\b(germany|german)\b|\bDE\b/i,
+  ES: /\b(spain|spanish)\b|\bES\b/i,
+  FR: /\b(france|french)\b|\bFR\b/i,
+  IT: /\b(italy|italian)\b/i,
+  NL: /\b(netherlands|dutch)\b|\bNL\b/i,
+  BE: /\b(belgium|belgian)\b/i,
+  AT: /\b(austria|austrian)\b/i,
+  PT: /\b(portugal|portuguese)\b|\bPT\b/i,
+  SE: /\b(sweden|swedish)\b|\bSE\b/i,
+  PL: /\b(poland|polish)\b|\bPL\b/i,
+  polished_steel: /\b(polished[\s_-]?steel|steel)\b/i,
+  enameled: /\b(enameled|enamel)\b/i,
+  burner_kit: /\b(burner[\s_-]?kit|burner)\b/i,
+  accessories: /\b(accessories|accessory)\b/i,
+};
+
+const DOWNWARD_RE = /\b(fell|dropped|got worse|worsened|declined|decreased|slumped)\b/i;
+const UPWARD_RE = /\b(rose|improved|grew|increased|climbed|rebounded)\b/i;
+const CLAUSE_SPLIT_RE =
+  /[.!?;,]+|\b(?:because|even though|although|though|while|whereas|but|yet)\b/i;
+
+function segmentMatchesClause(segment: string, clause: string): boolean {
+  const re = SEGMENT_SYNONYMS[segment];
+  if (re) return re.test(clause);
+  return new RegExp(`\\b${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause);
+}
+
+/**
+ * Layer 3 causal prose check: conservatively flags when a clause explicitly names
+ * segments from a Simpson dimension AND asserts a direction (fell/got worse vs
+ * rose/improved) that contradicts those segments' actual DuckDB deltas.
+ */
+function checkCausalProse(
+  prose: string,
+  simpsonFindings: readonly SimpsonFinding[],
+): VerificationIssue[] {
+  if (simpsonFindings.length === 0) return [];
+  const clauses = prose
+    .split(CLAUSE_SPLIT_RE)
+    .map((c) => c.trim())
+    .filter((c) => c.length > 0);
+
+  const issues: VerificationIssue[] = [];
+  const seen = new Set<string>();
+
+  for (const finding of simpsonFindings) {
+    for (const clause of clauses) {
+      const hasDown = DOWNWARD_RE.test(clause);
+      const hasUp = UPWARD_RE.test(clause);
+      if (hasDown === hasUp) continue; // neither or ambiguous
+      const claimedDir = hasDown ? -1 : 1;
+
+      const contradicted = finding.subgroups.filter(
+        (sub) =>
+          sub.deltaAbs !== 0 &&
+          segmentMatchesClause(sub.segment, clause) &&
+          Math.sign(sub.deltaAbs) === -claimedDir,
+      );
+
+      if (contradicted.length > 0) {
+        const names = contradicted.map((s) => s.segment).join(", ");
+        const key = `${finding.dimension}:${names}:${claimedDir}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const claimedWord = claimedDir < 0 ? "worsened" : "improved";
+        const actualWord = claimedDir < 0 ? "improved" : "worsened";
+        issues.push({
+          layer: 3,
+          code: "CONTRADICTED_CAUSAL_PROSE",
+          severity: "error",
+          message: `The text claims ${names} ${claimedWord}, but the data shows ${names} actually ${actualWord}.`,
+        });
+      }
+    }
+  }
+
+  return issues;
 }
 
 function isPinned(ast: QueryAST, field: FilterField): boolean {
@@ -209,19 +293,10 @@ export async function findSimpsonParadoxes(
     const issue = detectSimpsonParadox(aggregateDelta, subgroups);
     if (issue) {
       const message = `By ${dimension}: ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}`;
-      findings.push({ dimension, issue: { ...issue, message } });
+      findings.push({ dimension, issue: { ...issue, message }, subgroups });
     }
   }
   return findings;
-}
-
-async function checkSimpson(
-  claim: StructuredClaim,
-  layer1: QueryExecutionResult,
-  executor: AstExecutor,
-): Promise<VerificationIssue[]> {
-  const findings = await findSimpsonParadoxes(claim.ast, executor, layer1);
-  return findings.map((f) => f.issue);
 }
 
 function formatUtcIsoDate(ms: number): string {
@@ -312,11 +387,12 @@ export async function verifyClaim(
 
   const layer1Result = await executor.queryAst(claim.ast);
   const layer1 = checkExecution(claim, layer1Result);
-  const layer2 = [
-    ...lintAstMethodology(claim.ast),
-    ...(await checkSimpson(claim, layer1Result, executor)),
+  const simpsonFindings = await findSimpsonParadoxes(claim.ast, executor, layer1Result);
+  const layer2 = [...lintAstMethodology(claim.ast), ...simpsonFindings.map((f) => f.issue)];
+  const layer3 = [
+    ...checkProseGrounding(claim, layer1.issues.length === 0 ? layer1.actual : null),
+    ...checkCausalProse(claim.prose, simpsonFindings),
   ];
-  const layer3 = checkProseGrounding(claim, layer1.issues.length === 0 ? layer1.actual : null);
 
   const issues = [...layer1.issues, ...layer2, ...layer3];
   const correction = await computeCorrection(claim, layer1, layer1Result, layer2, executor);

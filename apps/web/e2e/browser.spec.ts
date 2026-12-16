@@ -169,11 +169,12 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await page.getByTestId("reveal-trick-btn").click();
     await expect(page.getByTestId("liar-explanation")).toBeVisible();
 
-    // Trap 2: Simpson's paradox -> VERIFIED WITH CAVEATS
+    // Trap 2: Simpson's paradox + false causal prose -> REJECTED (L3 CONTRADICTED_CAUSAL_PROSE)
     await page.getByTestId("next-lie-btn").click();
     await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 2/4");
-    await expect(page.getByTestId("receipt-stamp")).toContainText("VERIFIED WITH CAVEATS");
+    await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("SIMPSON_PARADOX").first()).toBeVisible();
+    await expect(page.getByText("CONTRADICTED_CAUSAL_PROSE").first()).toBeVisible();
 
     // Trap 3: Incomparable windows -> REJECTED
     await page.getByTestId("next-lie-btn").click();

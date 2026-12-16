@@ -97,8 +97,8 @@
   {
     "name": "trap-simpson-de",
     "category": "trap",
-    "expectedStatus": "verified",
-    "expectedCodes": ["SIMPSON_PARADOX"],
+    "expectedStatus": "rejected",
+    "expectedCodes": ["CONTRADICTED_CAUSAL_PROSE", "SIMPSON_PARADOX"],
     "claim": {
       "id": "eval-trap-simpson",
       "title": "DE conversion drop (Simpson's paradox)",

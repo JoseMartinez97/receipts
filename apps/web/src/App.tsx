@@ -3,15 +3,14 @@ import {
   compileSourceRowsSql,
   DEFAULT_DEMO_QUESTION,
   deserializeQueryStateFromParams,
-  detectSimpsonParadox,
-  type FilterField,
+  findSimpsonParadoxes,
   type GroupByDimension,
   type InitResponsePayload,
   lintAstMethodology,
   parseNaturalLanguageToAst,
   type QueryAST,
   type QueryExecutionResult,
-  RATIO_METRICS,
+  type SimpsonFinding,
   type SqlRow,
   serializeQueryStateToParams,
   type UrlSurfaceMode,
@@ -22,7 +21,6 @@ import { InspectorPanel } from "./components/InspectorPanel.js";
 import { QuerySentence } from "./components/QuerySentence.js";
 import { ResultsView } from "./components/ResultsView.js";
 import { getBrowserDuckDbSession } from "./duckdb.js";
-import { toFiniteNumber } from "./format.js";
 
 const PRESET_QUESTIONS = [
   DEFAULT_DEMO_QUESTION,
@@ -30,8 +28,6 @@ const PRESET_QUESTIONS = [
   "Checkout conversion by market vs previous 30 days",
   "Revenue by product line",
 ] as const;
-
-const SIMPSON_DIMENSIONS: readonly FilterField[] = ["device", "market", "product_line"];
 
 function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: string } {
   const fromUrl = deserializeQueryStateFromParams(new URLSearchParams(window.location.search));
@@ -70,6 +66,7 @@ export function App() {
   const [sourceRows, setSourceRows] = useState<SqlRow[]>([]);
   const [sourceRowsDurationMs, setSourceRowsDurationMs] = useState<number | null>(null);
   const [issues, setIssues] = useState<VerificationIssue[]>([]);
+  const [simpsonFindings, setSimpsonFindings] = useState<SimpsonFinding[]>([]);
   const [queryLoading, setQueryLoading] = useState<boolean>(true);
 
   const promptInputRef = useRef<HTMLInputElement>(null);
@@ -136,44 +133,16 @@ export function App() {
           session.querySql(compileSourceRowsSql(ast, 25)),
         ]);
 
-        const nextIssues: VerificationIssue[] = [...lintAstMethodology(ast)];
-
-        // Check Simpson's paradox on scalar ratio comparisons for unfiltered dimensions
-        if (
-          ast.groupBy.length === 0 &&
-          ast.comparisonWindow &&
-          RATIO_METRICS.has(ast.metric) &&
-          ast.method === "ratio_of_sums"
-        ) {
-          const aggDelta = toFiniteNumber(mainRes.rows[0]?.["delta_abs"]);
-          if (aggDelta !== null) {
-            for (const dim of SIMPSON_DIMENSIONS) {
-              const pinned = ast.filters.some(
-                (f) =>
-                  f.field === dim && (f.op === "eq" || (f.op === "in" && f.values.length === 1)),
-              );
-              if (pinned) continue;
-              const breakdown = await session.queryAst({ ...ast, groupBy: [dim] });
-              const subgroups = breakdown.rows.flatMap((row) => {
-                const delta = toFiniteNumber(row["delta_abs"]);
-                return delta === null ? [] : [{ segment: String(row[dim]), deltaAbs: delta }];
-              });
-              const simpson = detectSimpsonParadox(aggDelta, subgroups);
-              if (simpson) {
-                nextIssues.push({
-                  ...simpson,
-                  message: `By ${dim}: ${simpson.message.charAt(0).toLowerCase()}${simpson.message.slice(1)}`,
-                });
-              }
-            }
-          }
-        }
+        const lintIssues = lintAstMethodology(ast);
+        const findings = await findSimpsonParadoxes(ast, session, mainRes);
+        const nextIssues: VerificationIssue[] = [...lintIssues, ...findings.map((f) => f.issue)];
 
         if (cancelled) return;
         setResult(mainRes);
         setSourceRows(sampleRes.rows);
         setSourceRowsDurationMs(sampleRes.durationMs);
         setIssues(nextIssues);
+        setSimpsonFindings(findings);
       } catch (err: unknown) {
         if (cancelled) return;
         setEngineError(err instanceof Error ? err.message : String(err));
@@ -326,6 +295,7 @@ export function App() {
               ast={ast}
               result={result}
               issues={issues}
+              simpsonFindings={simpsonFindings}
               loading={queryLoading}
               error={engineError}
               onBreakDownBy={handleBreakDownBy}

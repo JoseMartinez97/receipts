@@ -62,7 +62,12 @@ export {
   type ViolationCode,
   ViolationCodeSchema,
 } from "./verifier/schema.js";
-export { type AstExecutor, verifyClaim } from "./verifier/verify.js";
+export {
+  type AstExecutor,
+  findSimpsonParadoxes,
+  type SimpsonFinding,
+  verifyClaim,
+} from "./verifier/verify.js";
 export {
   type BrowserDuckDbOptions,
   type BrowserDuckDbSession,

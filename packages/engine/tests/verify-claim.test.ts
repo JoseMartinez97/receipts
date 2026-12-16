@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DATASET_WINDOWS, type StructuredClaimInput, verifyClaim } from "../src/index.js";
+import {
+  DATASET_WINDOWS,
+  findSimpsonParadoxes,
+  type StructuredClaimInput,
+  verifyClaim,
+} from "../src/index.js";
 import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
 
 const DE = { field: "market", op: "eq", value: "DE" } as const;
@@ -142,5 +147,55 @@ describe("verifyClaim — three-layer verification against real DuckDB", () => {
         session,
       ),
     ).rejects.toThrow();
+  });
+
+  it("findSimpsonParadoxes returns the exact triggering dimension (device in DE, market on synthetic data)", async () => {
+    const deFindings = await findSimpsonParadoxes(deDropAst, session);
+    expect(deFindings).toHaveLength(1);
+    expect(deFindings[0]?.dimension).toBe("device");
+    expect(deFindings[0]?.issue.code).toBe("SIMPSON_PARADOX");
+    expect(deFindings[0]?.issue.severity).toBe("warning");
+
+    // Synthetic executor where Simpson's paradox occurs on `market`
+    const marketFindings = await findSimpsonParadoxes(
+      {
+        metric: "checkout_conversion",
+        method: "ratio_of_sums",
+        window: DATASET_WINDOWS.current,
+        comparisonWindow: DATASET_WINDOWS.baseline,
+        filters: [{ field: "device", op: "eq", value: "mobile" }],
+      },
+      {
+        queryAst(ast) {
+          const group = ast.groupBy?.[0];
+          if (!group) {
+            return { rows: [{ delta_abs: -0.05 }], sql: "", durationMs: 0, rowCount: 1 };
+          }
+          if (group === "market") {
+            return {
+              rows: [
+                { market: "DE", delta_abs: 0.02 },
+                { market: "ES", delta_abs: 0.03 },
+              ],
+              sql: "",
+              durationMs: 0,
+              rowCount: 2,
+            };
+          }
+          return {
+            rows: [
+              { [group]: "a", delta_abs: -0.02 },
+              { [group]: "b", delta_abs: -0.03 },
+            ],
+            sql: "",
+            durationMs: 0,
+            rowCount: 2,
+          };
+        },
+      },
+    );
+
+    expect(marketFindings).toHaveLength(1);
+    expect(marketFindings[0]?.dimension).toBe("market");
   });
 });

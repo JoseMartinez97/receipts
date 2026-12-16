@@ -2,6 +2,7 @@ import type {
   GroupByDimension,
   QueryAST,
   QueryExecutionResult,
+  SimpsonFinding,
   VerificationIssue,
 } from "@receipts/engine";
 import {
@@ -19,6 +20,7 @@ interface ResultsViewProps {
   readonly ast: QueryAST;
   readonly result: QueryExecutionResult | null;
   readonly issues: readonly VerificationIssue[];
+  readonly simpsonFindings: readonly SimpsonFinding[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly onBreakDownBy: (dimension: GroupByDimension) => void;
@@ -34,6 +36,7 @@ export function ResultsView({
   ast,
   result,
   issues,
+  simpsonFindings,
   loading,
   error,
   onBreakDownBy,
@@ -71,26 +74,36 @@ export function ResultsView({
         {statusLabel} · {METRIC_LABELS[ast.metric]} · {result.durationMs.toFixed(1)} ms
       </p>
 
-      {issues.map((issue) => (
-        <div
-          key={`${issue.code}-${issue.message}`}
-          className={`banner ${issue.severity === "error" ? "banner--error" : "banner--warning"}`}
-          role={issue.severity === "error" ? "alert" : "status"}
-          style={{ marginBottom: 14 }}
-        >
-          <div>
-            <p className="banner-title">
-              L{issue.layer} · {issue.code} ({issue.severity.toUpperCase()})
-            </p>
-            <p className="banner-body">{issue.message}</p>
+      {issues.map((issue) => {
+        const finding =
+          issue.code === "SIMPSON_PARADOX"
+            ? simpsonFindings.find((f) => f.issue.message === issue.message)
+            : undefined;
+        return (
+          <div
+            key={`${issue.code}-${issue.message}`}
+            className={`banner ${issue.severity === "error" ? "banner--error" : "banner--warning"}`}
+            role={issue.severity === "error" ? "alert" : "status"}
+            style={{ marginBottom: 14 }}
+          >
+            <div>
+              <p className="banner-title">
+                L{issue.layer} · {issue.code} ({issue.severity.toUpperCase()})
+              </p>
+              <p className="banner-body">{issue.message}</p>
+            </div>
+            {finding && !groupDim && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onBreakDownBy(finding.dimension)}
+              >
+                Break down by {finding.dimension.replaceAll("_", " ")} →
+              </button>
+            )}
           </div>
-          {issue.code === "SIMPSON_PARADOX" && !groupDim && (
-            <button type="button" className="btn" onClick={() => onBreakDownBy("device")}>
-              Break down by device →
-            </button>
-          )}
-        </div>
-      ))}
+        );
+      })}
 
       {!groupDim && firstRow ? (
         <div>

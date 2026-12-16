@@ -2,6 +2,7 @@ import {
   type FilterField,
   type QueryAST,
   type QueryASTInput,
+  QueryASTSchema,
   RATIO_METRICS,
   windowLengthDays,
 } from "../ast/schema.js";
@@ -161,25 +162,42 @@ function checkProseGrounding(
 
 // ---------------------------------------------------------------- Simpson
 
+export interface SimpsonFinding {
+  readonly dimension: FilterField;
+  readonly issue: VerificationIssue;
+}
+
 function isPinned(ast: QueryAST, field: FilterField): boolean {
   return ast.filters.some(
     (f) => f.field === field && (f.op === "eq" || (f.op === "in" && f.values.length === 1)),
   );
 }
 
-async function checkSimpson(
-  claim: StructuredClaim,
-  layer1: QueryExecutionResult,
+/**
+ * Checks every unfiltered dimension (`device`, `market`, `product_line`) for
+ * Simpson's paradox on scalar ratio comparisons. Used by both `verifyClaim()`
+ * and the web UI so detection stays in one place.
+ */
+export async function findSimpsonParadoxes(
+  rawAst: QueryASTInput,
   executor: AstExecutor,
-): Promise<VerificationIssue[]> {
-  const { ast } = claim;
-  if (!ast.comparisonWindow || !RATIO_METRICS.has(ast.metric) || ast.method !== "ratio_of_sums") {
+  aggregateResult?: QueryExecutionResult,
+): Promise<SimpsonFinding[]> {
+  const ast = QueryASTSchema.parse(rawAst);
+  if (
+    ast.groupBy.length > 0 ||
+    !ast.comparisonWindow ||
+    !RATIO_METRICS.has(ast.metric) ||
+    ast.method !== "ratio_of_sums"
+  ) {
     return [];
   }
-  const aggregateDelta = toNumber(layer1.rows[0]?.["delta_abs"]);
+
+  const agg = aggregateResult ?? (await executor.queryAst(ast));
+  const aggregateDelta = toNumber(agg.rows[0]?.["delta_abs"]);
   if (aggregateDelta === null) return [];
 
-  const issues: VerificationIssue[] = [];
+  const findings: SimpsonFinding[] = [];
   for (const dimension of SIMPSON_DIMENSIONS) {
     if (isPinned(ast, dimension)) continue;
     const breakdown = await executor.queryAst({ ...ast, groupBy: [dimension] });
@@ -190,10 +208,19 @@ async function checkSimpson(
     const issue = detectSimpsonParadox(aggregateDelta, subgroups);
     if (issue) {
       const message = `By ${dimension}: ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}`;
-      issues.push({ ...issue, message });
+      findings.push({ dimension, issue: { ...issue, message } });
     }
   }
-  return issues;
+  return findings;
+}
+
+async function checkSimpson(
+  claim: StructuredClaim,
+  layer1: QueryExecutionResult,
+  executor: AstExecutor,
+): Promise<VerificationIssue[]> {
+  const findings = await findSimpsonParadoxes(claim.ast, executor, layer1);
+  return findings.map((f) => f.issue);
 }
 
 // ---------------------------------------------------------------- Public API

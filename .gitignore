@@ -6,5 +6,6 @@ coverage/
 *.tsbuildinfo
 .env
 .env.local
+.claude/
 test-results/
 playwright-report/

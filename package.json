@@ -1,0 +1,26 @@
+{
+  "name": "receipts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Verifiable AI analytics. Every claim prints a receipt backed by typed ASTs, DuckDB-WASM, and a 3-layer deterministic verifier.",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "bench": "pnpm --filter @receipts/engine bench"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

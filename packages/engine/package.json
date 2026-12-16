@@ -1,0 +1,29 @@
+{
+  "name": "@receipts/engine",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker/duckdb.worker.d.ts",
+      "import": "./dist/worker/duckdb.worker.js"
+    },
+    "./node": {
+      "types": "./dist/worker/node-executor.d.ts",
+      "import": "./dist/worker/node-executor.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "bench": "tsx src/bench.ts"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "^1.29.0",
+    "zod": "^3.24.2"
+  }
+}

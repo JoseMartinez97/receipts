@@ -69,6 +69,7 @@ export function App() {
   const [surface, setSurface] = useState<UrlSurfaceMode>(initial.current.surface);
   const [question, setQuestion] = useState<string>(initial.current.question);
   const [nlNotice, setNlNotice] = useState<string | null>(null);
+  const [nlWarning, setNlWarning] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
   const [copyLinkStatus, setCopyLinkStatus] = useState<"idle" | "copied" | "failed">("idle");
 
@@ -277,10 +278,12 @@ export function App() {
     e.preventDefault();
     const parsed = parseNaturalLanguageToAst(question);
     if (!parsed.ok) {
+      setNlWarning(null);
       setNlNotice(parsed.reason);
       return;
     }
     setNlNotice(null);
+    setNlWarning(parsed.warning ?? null);
     setAst(parsed.ast);
   }
 
@@ -288,10 +291,12 @@ export function App() {
     setQuestion(preset);
     const parsed = parseNaturalLanguageToAst(preset);
     if (!parsed.ok) {
+      setNlWarning(null);
       setNlNotice(parsed.reason);
       return;
     }
     setNlNotice(null);
+    setNlWarning(parsed.warning ?? null);
     setAst(parsed.ast);
   }
 
@@ -433,12 +438,26 @@ export function App() {
                     </div>
                   </div>
                 )}
+                {nlWarning && (
+                  <div
+                    className="banner banner--warning"
+                    role="status"
+                    data-testid="nl-warning"
+                    style={{ marginTop: 12 }}
+                  >
+                    <div>
+                      <p className="banner-title">NOTE</p>
+                      <p className="banner-body">{nlWarning}</p>
+                    </div>
+                  </div>
+                )}
               </section>
 
               <QuerySentence
                 ast={ast}
                 onChange={(next) => {
                   setNlNotice(null);
+                  setNlWarning(null);
                   setQuestion("");
                   setAst(next);
                 }}

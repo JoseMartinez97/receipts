@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  compileAstToSql,
   compileSourceRowsSql,
   DATASET_WINDOWS,
   DEFAULT_DEMO_QUESTION,
@@ -101,6 +102,30 @@ describe("deterministic NL-to-AST parser", () => {
         { field: "device", op: "eq", value: "mobile" },
       ]);
     }
+  });
+
+  it('parses "Which market dropped the most?" as market comparison ordered by delta ascending', () => {
+    const res = parseNaturalLanguageToAst("Which market dropped the most?");
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.ast.groupBy).toEqual(["market"]);
+    expect(res.ast.comparisonWindow).toEqual(DATASET_WINDOWS.baseline);
+    expect(res.ast.orderBy).toBe("delta_rel_asc");
+
+    const compiled = compileAstToSql(res.ast);
+    expect(compiled.sql).toContain("ORDER BY delta_rel ASC NULLS LAST");
+  });
+
+  it('parses "Conversion by day vs previous period" with a visible warning instead of dropping silently', () => {
+    const res = parseNaturalLanguageToAst("Conversion by day vs previous period");
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.ast.metric).toBe("checkout_conversion");
+    expect(res.ast.groupBy).toEqual(["event_date"]);
+    expect(res.ast.comparisonWindow).toBeUndefined();
+    expect(res.warning).toBe("Period comparison isn't available with a daily breakdown.");
   });
 });
 

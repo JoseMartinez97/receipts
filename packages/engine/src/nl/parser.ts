@@ -19,6 +19,7 @@ export type NLParseResult =
       readonly ast: QueryAST;
       readonly matchedTokens: readonly string[];
       readonly summary: string;
+      readonly warning?: string;
     }
   | {
       readonly ok: false;
@@ -88,6 +89,7 @@ function buildTypedAst(
   base: {
     window: QueryAST["window"];
     comparisonWindow?: QueryAST["comparisonWindow"];
+    orderBy?: QueryAST["orderBy"];
     filters: FilterPredicate[];
     groupBy: GroupByDimension[];
   },
@@ -160,20 +162,24 @@ export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
     matched.push(`product_line:${products.join(",")}`);
   }
 
-  // Explicit groupBy clauses
-  if (/\b(by market|per market|across markets|by country|all markets)\b/i.test(text)) {
+  // Explicit groupBy clauses (including "which market..." / "which device..." / "which product...")
+  if (
+    /\b(by market|per market|across markets|by country|all markets|which market|which country|worst market|best market)\b/i.test(
+      text,
+    )
+  ) {
     if (!groupBy.includes("market")) {
       groupBy.push("market");
       matched.push("groupBy:market");
     }
   }
-  if (/\b(by device|per device|device breakdown)\b/i.test(text)) {
+  if (/\b(by device|per device|device breakdown|which device)\b/i.test(text)) {
     if (!groupBy.includes("device")) {
       groupBy.push("device");
       matched.push("groupBy:device");
     }
   }
-  if (/\b(by product|per product|product line|by category)\b/i.test(text)) {
+  if (/\b(by product|per product|product line|by category|which product)\b/i.test(text)) {
     if (!groupBy.includes("product_line")) {
       groupBy.push("product_line");
       matched.push("groupBy:product_line");
@@ -200,23 +206,46 @@ export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
     matched.push("metric:checkout_conversion(default)");
   }
 
-  // Period comparison intent (not allowed when grouping by event_date)
-  const wantsComparison =
-    !groupBy.includes("event_date") &&
-    /\b(drop|dropped|fell|fall|decline|worse|better|increase|rose|change|compare|vs|versus|why|previous|prior|trend|period)\b/i.test(
+  // Period comparison intent
+  const requestedComparison =
+    /\b(drop|dropped|fell|fall|decline|worse|worst|better|best|increase|rose|change|compare|vs|versus|why|previous|prior|trend|period)\b/i.test(
       text,
     );
+
+  const hasDailyGroup = groupBy.includes("event_date");
+  const warning =
+    requestedComparison && hasDailyGroup
+      ? "Period comparison isn't available with a daily breakdown."
+      : undefined;
+
+  const wantsComparison = requestedComparison && !hasDailyGroup;
+
+  // Ordering for ranking questions ("dropped the most", "grew the most")
+  const orderBy =
+    wantsComparison &&
+    groupBy.length > 0 &&
+    /\b(dropped the most|fell the most|biggest drop|worst|most decline)\b/i.test(text)
+      ? ("delta_rel_asc" as const)
+      : wantsComparison &&
+          groupBy.length > 0 &&
+          /\b(grew the most|rose the most|biggest gain|best)\b/i.test(text)
+        ? ("delta_rel_desc" as const)
+        : undefined;
 
   const window = DATASET_WINDOWS.current;
   const comparisonWindow = wantsComparison ? DATASET_WINDOWS.baseline : undefined;
   if (comparisonWindow) {
     matched.push("compare:previous_30d");
   }
+  if (orderBy) {
+    matched.push(`orderBy:${orderBy}`);
+  }
 
   const ast = QueryASTSchema.parse(
     buildTypedAst(metric, {
       window,
       ...(comparisonWindow ? { comparisonWindow } : {}),
+      ...(orderBy ? { orderBy } : {}),
       filters,
       groupBy,
     }),
@@ -237,5 +266,6 @@ export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
     ast,
     matchedTokens: matched,
     summary: `${ast.metric.replaceAll("_", " ")}${scopeText}${groupText}${compareText}`,
+    ...(warning ? { warning } : {}),
   };
 }

@@ -121,10 +121,10 @@ function compileSingleWindowSelect(ast: QueryAST, window: DateWindow, indent = "
 export function compileAstToSql(rawAst: QueryASTInput): CompiledQuery {
   const ast = QueryASTSchema.parse(rawAst);
   const dims = ast.groupBy.map((d) => COLUMN_MAP[d]);
-  const orderClause = dims.length > 0 ? `\nORDER BY ${dims.join(", ")}` : "";
   const limitClause = ast.limit !== undefined ? `\nLIMIT ${ast.limit}` : "";
 
   if (!ast.comparisonWindow) {
+    const orderClause = dims.length > 0 ? `\nORDER BY ${dims.join(", ")}` : "";
     const sql = `${compileSingleWindowSelect(ast, ast.window)}${orderClause}${limitClause}`;
     return {
       sql,
@@ -133,6 +133,15 @@ export function compileAstToSql(rawAst: QueryASTInput): CompiledQuery {
       table: "checkout_sessions",
     };
   }
+
+  const comparisonOrderClause =
+    ast.orderBy === "delta_rel_asc"
+      ? "\nORDER BY delta_rel ASC NULLS LAST"
+      : ast.orderBy === "delta_rel_desc"
+        ? "\nORDER BY delta_rel DESC NULLS LAST"
+        : dims.length > 0
+          ? `\nORDER BY ${dims.join(", ")}`
+          : "";
 
   const baselineSubquery = compileSingleWindowSelect(ast, ast.comparisonWindow, "  ");
   const currentSubquery = compileSingleWindowSelect(ast, ast.window, "  ");
@@ -183,7 +192,7 @@ export function compileAstToSql(rawAst: QueryASTInput): CompiledQuery {
     "  b.sessions AS baseline_sessions,",
     "  c.sessions AS current_sessions",
     "FROM baseline_agg b",
-    `FULL OUTER JOIN current_agg c ON ${joinCondition}${orderClause}${limitClause}`,
+    `FULL OUTER JOIN current_agg c ON ${joinCondition}${comparisonOrderClause}${limitClause}`,
   ].join("\n");
 
   return {

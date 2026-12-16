@@ -56,11 +56,15 @@ export const FilterPredicateSchema = z.discriminatedUnion("op", [
 ]);
 export type FilterPredicate = z.infer<typeof FilterPredicateSchema>;
 
+export const OrderBySchema = z.enum(["delta_rel_asc", "delta_rel_desc"]);
+export type OrderBy = z.infer<typeof OrderBySchema>;
+
 const queryShape = {
   window: DateWindowSchema,
   comparisonWindow: DateWindowSchema.optional(),
   filters: z.array(FilterPredicateSchema).default([]),
   groupBy: z.array(GroupByDimensionSchema).default([]),
+  orderBy: OrderBySchema.optional(),
   limit: z.number().int().min(1).max(500).optional(),
 };
 

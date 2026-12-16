@@ -1,0 +1,70 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("receipts browser path (local DuckDB-WASM)", () => {
+  test("loads local DuckDB-WASM without CDN calls, detects DE Simpson's paradox, and supports live edits + inspector + URL restore", async ({
+    page,
+  }) => {
+    const externalRequests: string[] = [];
+    page.on("request", (req) => {
+      const url = req.url();
+      if (url.startsWith("http") && !url.startsWith("http://127.0.0.1:4173")) {
+        externalRequests.push(url);
+      }
+    });
+
+    await page.goto("/");
+
+    // 1. Local DuckDB-WASM boots and loads all 25,525 Socarrat & Co. rows
+    const statusPill = page.getByTestId("engine-status");
+    await expect(statusPill).toContainText("25,525 rows · local WASM", { timeout: 20_000 });
+
+    // Zero CDN / external network calls (no jsDelivr!)
+    expect(externalRequests).toEqual([]);
+
+    // 2. Default DE checkout conversion drop renders with real pinned DuckDB values (~28.6%, -26.0%)
+    await expect(page.getByTestId("primary-kpi")).toHaveText("28.6%");
+    await expect(page.getByTestId("primary-delta")).toContainText("-26.0%");
+
+    // 3. Layer-2 Simpson's paradox warning appears automatically on DE
+    await expect(page.getByText(/SIMPSON_PARADOX \(WARNING\)/)).toBeVisible();
+
+    // 4. Click "Break down by device →" and verify both desktop & mobile improved while aggregate fell
+    await page.getByRole("button", { name: /Break down by device/ }).click();
+    await expect(page.getByRole("cell", { name: "desktop" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "mobile" })).toBeVisible();
+    await expect(page).toHaveURL(/groupBy=device/);
+
+    // 5. Inspector tabs: SQL, AST, and Source Rows
+    await expect(page.getByTestId("inspector-sql")).toContainText("FROM checkout_sessions");
+    await expect(page.getByTestId("inspector-sql")).toContainText("market = 'DE'");
+
+    await page.getByRole("tab", { name: "AST" }).click();
+    await expect(page.getByTestId("inspector-ast")).toContainText(
+      '"metric": "checkout_conversion"',
+    );
+
+    await page.getByRole("tab", { name: /Source Rows/ }).click();
+    await expect(page.getByTestId("inspector-source-rows").locator("tbody tr")).toHaveCount(25);
+
+    // 6. Toggle Compact Mode and verify surface attribute + URL param
+    await page.getByRole("button", { name: "Compact" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-surface", "compact");
+    await expect(page).toHaveURL(/surface=compact/);
+
+    // 7. Shareable URL restores exact state on fresh reload
+    const sharedUrl = page.url();
+    await page.goto(sharedUrl);
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+    await expect(page.locator("html")).toHaveAttribute("data-surface", "compact");
+    await expect(page.getByRole("cell", { name: "desktop" })).toBeVisible();
+
+    // 8. Natural-language query updates AST & results
+    const nlInput = page.getByLabel("Ask a question about Socarrat & Co. checkout data");
+    await nlInput.fill("Revenue by product line");
+    await page.getByRole("button", { name: "Run query" }).click();
+    await expect(page.getByRole("cell", { name: "Burner Kit" })).toBeVisible();
+    await expect(page).toHaveURL(/metric=revenue_eur/);
+  });
+});

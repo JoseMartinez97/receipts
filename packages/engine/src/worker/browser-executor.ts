@@ -47,12 +47,33 @@ export async function createBrowserDuckDbSession(
   await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
 
   const rows = generateSocarratDataset({ seed });
-  await db.registerFileText("socarrat.json", JSON.stringify(rows));
+  const csvLines = new Array<string>(rows.length + 1);
+  csvLines[0] =
+    "session_id,event_date,market,device,product_line,reached_cart,reached_shipping,reached_payment,completed_order,order_value_eur";
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r) continue;
+    csvLines[i + 1] =
+      `${r.session_id},${r.event_date},${r.market},${r.device},${r.product_line},${r.reached_cart},${r.reached_shipping},${r.reached_payment},${r.completed_order},${r.order_value_eur}`;
+  }
+  await db.registerFileText("socarrat.csv", csvLines.join("\n"));
 
   const conn = await db.connect();
-  await conn.query(
-    "CREATE OR REPLACE TABLE checkout_sessions AS SELECT * FROM read_json_auto('socarrat.json')",
-  );
+  await conn.query(`
+    CREATE OR REPLACE TABLE checkout_sessions AS
+    SELECT * FROM read_csv('socarrat.csv', header=true, columns={
+      'session_id': 'VARCHAR',
+      'event_date': 'VARCHAR',
+      'market': 'VARCHAR',
+      'device': 'VARCHAR',
+      'product_line': 'VARCHAR',
+      'reached_cart': 'INTEGER',
+      'reached_shipping': 'INTEGER',
+      'reached_payment': 'INTEGER',
+      'completed_order': 'INTEGER',
+      'order_value_eur': 'DOUBLE'
+    })
+  `);
 
   const initInfo: InitResponsePayload = {
     totalRows: rows.length,

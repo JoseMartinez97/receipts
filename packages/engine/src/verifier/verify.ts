@@ -398,8 +398,14 @@ export async function verifyClaim(
 
   const layer1Result = await executor.queryAst(claim.ast);
   const layer1 = checkExecution(claim, layer1Result);
-  const simpsonFindings = await findSimpsonParadoxes(claim.ast, executor, layer1Result);
-  const layer2 = [...lintAstMethodology(claim.ast), ...simpsonFindings.map((f) => f.issue)];
+  const lintIssues = lintAstMethodology(claim.ast);
+  const hasInvalidWindows = lintIssues.some(
+    (i) => i.code === "INCOMPARABLE_WINDOWS" || i.code === "OVERLAPPING_WINDOWS",
+  );
+  const simpsonFindings = hasInvalidWindows
+    ? []
+    : await findSimpsonParadoxes(claim.ast, executor, layer1Result);
+  const layer2 = [...lintIssues, ...simpsonFindings.map((f) => f.issue)];
   const layer3 = [
     ...checkProseGrounding(
       claim,

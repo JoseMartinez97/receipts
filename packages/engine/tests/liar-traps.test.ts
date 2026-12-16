@@ -37,7 +37,7 @@ describe("Liar Mode deterministic traps", () => {
 
     const windows = results.get("incomparable_windows");
     expect(windows?.status).toBe("rejected");
-    expect(windows?.issues.map((i) => i.code)).toContain("INCOMPARABLE_WINDOWS");
+    expect(windows?.issues.map((i) => i.code)).toEqual(["INCOMPARABLE_WINDOWS"]);
     expect(windows?.correctedValue).toBeCloseTo(simpson?.actualValue ?? 0, 4);
 
     const prose = results.get("ungrounded_prose");

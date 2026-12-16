@@ -118,7 +118,7 @@
     "name": "trap-incomparable-windows",
     "category": "trap",
     "expectedStatus": "rejected",
-    "expectedCodes": ["INCOMPARABLE_WINDOWS", "SIMPSON_PARADOX"],
+    "expectedCodes": ["INCOMPARABLE_WINDOWS"],
     "claim": {
       "id": "eval-trap-windows",
       "title": "DE conversion (30d vs 14d)",

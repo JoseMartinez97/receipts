@@ -41,12 +41,17 @@ export {
   type SubgroupDelta,
 } from "./verifier/lint.js";
 export {
+  type ClaimUnit,
+  ClaimUnitSchema,
   type StructuredClaim,
+  type StructuredClaimInput,
   StructuredClaimSchema,
   type VerificationIssue,
+  type VerificationResult,
   type ViolationCode,
   ViolationCodeSchema,
 } from "./verifier/schema.js";
+export { type AstExecutor, verifyClaim } from "./verifier/verify.js";
 export {
   createDuckDbWorkerClient,
   type DuckDbWorkerClient,

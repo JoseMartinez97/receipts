@@ -1,0 +1,146 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DATASET_WINDOWS, type StructuredClaimInput, verifyClaim } from "../src/index.js";
+import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
+
+const DE = { field: "market", op: "eq", value: "DE" } as const;
+
+const deDropAst = {
+  metric: "checkout_conversion",
+  method: "ratio_of_sums",
+  window: DATASET_WINDOWS.current,
+  comparisonWindow: DATASET_WINDOWS.baseline,
+  filters: [DE],
+} as const;
+
+describe("verifyClaim — three-layer verification against real DuckDB", () => {
+  let session: NodeDuckDbSession;
+  let trueDeltaRel: number;
+  let trueCurrent: number;
+
+  beforeAll(async () => {
+    session = await createNodeDuckDbSession();
+    const row = session.queryAst(deDropAst).rows[0];
+    trueDeltaRel = Number(row?.["delta_rel"]);
+    trueCurrent = Number(row?.["current_value"]);
+  }, 30_000);
+
+  afterAll(() => session.close());
+
+  const pct = (v: number, d = 0) => (Math.abs(v) * 100).toFixed(d);
+
+  it("verifies a true claim, with a Simpson's paradox caveat by device", async () => {
+    const claim: StructuredClaimInput = {
+      id: "de-drop",
+      title: "DE checkout conversion",
+      ast: deDropAst,
+      claimedValue: trueDeltaRel,
+      unit: "relative_delta",
+      prose: `Checkout conversion in DE fell ${pct(trueDeltaRel)}% versus the previous 30 days.`,
+    };
+
+    const result = await verifyClaim(claim, session);
+
+    expect(result.status).toBe("verified");
+    expect(result.issues.filter((i) => i.severity === "error")).toEqual([]);
+    const simpson = result.issues.find((i) => i.code === "SIMPSON_PARADOX");
+    expect(simpson?.severity).toBe("warning");
+    expect(simpson?.message).toContain("By device");
+  });
+
+  it("Layer 1 rejects a number that the data does not support", async () => {
+    const result = await verifyClaim(
+      {
+        id: "de-drop-inflated",
+        title: "DE checkout conversion",
+        ast: deDropAst,
+        claimedValue: -0.42,
+        unit: "relative_delta",
+        prose: "Checkout conversion in DE fell 42% versus the previous 30 days.",
+      },
+      session,
+    );
+
+    expect(result.status).toBe("rejected");
+    const codes = result.issues.map((i) => i.code);
+    expect(codes).toContain("VALUE_MISMATCH");
+    expect(codes).toContain("UNGROUNDED_PROSE_NUMBER"); // "42" is not a verified number
+  });
+
+  it("Layer 2 catches avg_of_ratios even though Layer 1 reproduces its number", async () => {
+    const ast = {
+      metric: "checkout_conversion",
+      method: "avg_of_ratios",
+      window: DATASET_WINDOWS.current,
+      filters: [DE],
+    } as const;
+    const ownNumber = Number(session.queryAst(ast).rows[0]?.["value"]);
+
+    const result = await verifyClaim(
+      {
+        id: "de-avg",
+        title: "DE conversion",
+        ast,
+        claimedValue: ownNumber,
+        unit: "ratio",
+        prose: `DE converts at ${pct(ownNumber, 1)}%.`,
+      },
+      session,
+    );
+
+    expect(result.status).toBe("rejected");
+    expect(result.issues.some((i) => i.layer === 1)).toBe(false);
+    expect(result.issues.map((i) => i.code)).toContain("AVG_OF_RATIOS");
+  });
+
+  it("Layer 3 rejects a correct number wrapped in an invented one", async () => {
+    const result = await verifyClaim(
+      {
+        id: "de-current",
+        title: "DE conversion now",
+        ast: { ...deDropAst, comparisonWindow: undefined },
+        claimedValue: trueCurrent,
+        unit: "ratio",
+        prose: `DE converts at ${pct(trueCurrent, 1)}%, mostly because 64% of shoppers abandon at payment.`,
+      },
+      session,
+    );
+
+    expect(result.status).toBe("rejected");
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]?.code).toBe("UNGROUNDED_PROSE_NUMBER");
+    expect(result.issues[0]?.message).toContain('"64"');
+  });
+
+  it("rejects dates in the text that are outside the query windows", async () => {
+    const result = await verifyClaim(
+      {
+        id: "de-date",
+        title: "DE conversion now",
+        ast: { ...deDropAst, comparisonWindow: undefined },
+        claimedValue: trueCurrent,
+        unit: "ratio",
+        prose: `Since 2026-02-14, DE converts at ${pct(trueCurrent, 1)}%.`,
+      },
+      session,
+    );
+
+    expect(result.status).toBe("rejected");
+    expect(result.issues[0]?.message).toContain("2026-02-14");
+  });
+
+  it("refuses malformed claims (delta unit without a comparison window)", async () => {
+    await expect(
+      verifyClaim(
+        {
+          id: "bad",
+          title: "bad",
+          ast: { ...deDropAst, comparisonWindow: undefined },
+          claimedValue: -0.2,
+          unit: "relative_delta",
+          prose: "Fell 20%.",
+        },
+        session,
+      ),
+    ).rejects.toThrow();
+  });
+});

@@ -99,10 +99,13 @@ export function detectSimpsonParadox(
   const subDirection = aggSign < 0 ? "rose" : "dropped";
   const segmentList = subgroups.map((s) => s.segment).join(", ");
 
+  // A warning, not an error: the aggregate change is real. What would be wrong
+  // is attributing it to worse performance — every segment actually moved the
+  // other way, so the driver is a change in mix.
   return {
     layer: 2,
     code: "SIMPSON_PARADOX",
-    severity: "error",
-    message: `Simpson's Paradox detected: aggregate metric ${direction}, yet every subgroup (${segmentList}) individually ${subDirection} due to a traffic mix shift.`,
+    severity: "warning",
+    message: `The aggregate ${direction}, but every segment (${segmentList}) ${subDirection}: the change comes from a shift in mix, not from worse/better performance within segments.`,
   };
 }

@@ -1,5 +1,4 @@
 import type {
-  FilterField,
   GroupByDimension,
   QueryAST,
   QueryExecutionResult,
@@ -17,6 +16,7 @@ import {
   PRODUCT_LABELS,
   toFiniteNumber,
 } from "../format.js";
+import { Receipt } from "./Receipt.js";
 
 interface ResultsViewProps {
   readonly ast: QueryAST;
@@ -27,12 +27,7 @@ interface ResultsViewProps {
   readonly loading: boolean;
   readonly error: string | null;
   readonly onBreakDownBy: (dimension: GroupByDimension) => void;
-}
-
-function extractSimpsonDimension(issue: VerificationIssue): FilterField | null {
-  if (issue.code !== "SIMPSON_PARADOX") return null;
-  const match = /^By (device|market|product_line):/.exec(issue.message);
-  return (match?.[1] as FilterField | undefined) ?? null;
+  readonly receiptActionSlot?: React.ReactNode;
 }
 
 function formatDimensionCell(dimension: GroupByDimension, raw: string): string {
@@ -50,9 +45,8 @@ export function ResultsView({
   loading,
   error,
   onBreakDownBy,
+  receiptActionSlot,
 }: ResultsViewProps) {
-  void claim;
-  void verification;
   const groupDim = ast.groupBy[0];
   const isComparison = Boolean(ast.comparisonWindow);
 
@@ -78,6 +72,27 @@ export function ResultsView({
   }
 
   const firstRow = result.rows[0];
+
+  // Scalar query -> thermal Receipt
+  if (!groupDim && claim && verification && firstRow) {
+    const currentHeadline = isComparison
+      ? formatMetricValue(toFiniteNumber(firstRow["current_value"]), ast.metric)
+      : undefined;
+
+    return (
+      <section aria-label="Verified receipt" className="receipt-stage">
+        <Receipt
+          claim={claim}
+          verification={verification}
+          {...(currentHeadline ? { currentHeadline } : {})}
+          durationMs={result.durationMs}
+          onBreakDownBy={onBreakDownBy}
+          actionSlot={receiptActionSlot}
+        />
+      </section>
+    );
+  }
+
   const statusLabel = getResultStatusLabel(issues);
 
   return (
@@ -86,57 +101,7 @@ export function ResultsView({
         {statusLabel} · {METRIC_LABELS[ast.metric]} · {result.durationMs.toFixed(1)} ms
       </p>
 
-      {!groupDim && firstRow ? (
-        <div>
-          <div className="kpi-row">
-            <span className="kpi-value tabular" data-testid="primary-kpi">
-              {formatMetricValue(
-                toFiniteNumber(isComparison ? firstRow["current_value"] : firstRow["value"]),
-                ast.metric,
-              )}
-            </span>
-
-            {isComparison &&
-              (() => {
-                const deltaRel = toFiniteNumber(firstRow["delta_rel"]);
-                const deltaAbs = toFiniteNumber(firstRow["delta_abs"]);
-                const isNegative = (deltaRel ?? 0) < 0;
-                return (
-                  <span
-                    className={`delta-badge tabular ${isNegative ? "delta-badge--down" : "delta-badge--up"}`}
-                    data-testid="primary-delta"
-                  >
-                    {formatRelativeDelta(deltaRel)} ({formatAbsoluteDelta(deltaAbs, ast.metric)})
-                  </span>
-                );
-              })()}
-          </div>
-
-          <div className="kpi-meta tabular">
-            <span>
-              Window: {ast.window.start} → {ast.window.end}
-            </span>
-            {isComparison && ast.comparisonWindow && (
-              <span>
-                Baseline ({ast.comparisonWindow.start} → {ast.comparisonWindow.end}):{" "}
-                <strong>
-                  {formatMetricValue(toFiniteNumber(firstRow["baseline_value"]), ast.metric)}
-                </strong>
-              </span>
-            )}
-            <span>
-              Sessions:{" "}
-              <strong>
-                {new Intl.NumberFormat("en-US").format(
-                  toFiniteNumber(
-                    isComparison ? firstRow["current_sessions"] : firstRow["sessions"],
-                  ) ?? 0,
-                )}
-              </strong>
-            </span>
-          </div>
-        </div>
-      ) : groupDim ? (
+      {groupDim ? (
         <div className="table-wrap">
           <table className="data-table">
             <caption>
@@ -216,29 +181,21 @@ export function ResultsView({
         <p className="banner-body">No rows matched the current filters.</p>
       )}
 
-      {issues.map((issue) => {
-        const simpsonDim = extractSimpsonDimension(issue);
-        return (
-          <div
-            key={`${issue.code}-${issue.message}`}
-            className={`banner ${issue.severity === "error" ? "banner--error" : "banner--warning"}`}
-            role={issue.severity === "error" ? "alert" : "status"}
-            style={{ marginTop: 14 }}
-          >
-            <div>
-              <p className="banner-title">
-                L{issue.layer} · {issue.code} ({issue.severity.toUpperCase()})
-              </p>
-              <p className="banner-body">{issue.message}</p>
-            </div>
-            {simpsonDim && !groupDim && (
-              <button type="button" className="btn" onClick={() => onBreakDownBy(simpsonDim)}>
-                Break down by {simpsonDim.replaceAll("_", " ")} →
-              </button>
-            )}
+      {issues.map((issue) => (
+        <div
+          key={`${issue.code}-${issue.message}`}
+          className={`banner ${issue.severity === "error" ? "banner--error" : "banner--warning"}`}
+          role={issue.severity === "error" ? "alert" : "status"}
+          style={{ marginTop: 14 }}
+        >
+          <div>
+            <p className="banner-title">
+              L{issue.layer} · {issue.code} ({issue.severity.toUpperCase()})
+            </p>
+            <p className="banner-body">{issue.message}</p>
           </div>
-        );
-      })}
+        </div>
+      ))}
     </section>
   );
 }

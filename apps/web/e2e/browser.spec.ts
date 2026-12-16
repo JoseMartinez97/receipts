@@ -25,8 +25,10 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await expect(page.getByTestId("primary-kpi")).toHaveText("28.6%");
     await expect(page.getByTestId("primary-delta")).toContainText("-26.0%");
 
-    // 3. Layer-2 Simpson's paradox warning appears automatically on DE
-    await expect(page.getByText(/SIMPSON_PARADOX \(WARNING\)/)).toBeVisible();
+    // 3. Layer-2 Simpson's paradox warning appears automatically on DE thermal receipt
+    await expect(page.getByTestId("receipt-stamp")).toContainText("VERIFIED WITH CAVEATS");
+    await expect(page.getByTestId("receipt-number")).toHaveText(/#[0-9A-F]{8}/);
+    await expect(page.getByText(/SIMPSON_PARADOX/).first()).toBeVisible();
 
     // 4. Click "Break down by device →" and verify both desktop & mobile improved while aggregate fell
     await page.getByRole("button", { name: /Break down by device/ }).click();
@@ -78,10 +80,20 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
       timeout: 20_000,
     });
 
-    // Primary KPI + delta must be visible at 800x600 without scrolling
+    // Primary KPI AND receipt stamp must be visible at 800x600 without scrolling
     const kpiBox = await page.getByTestId("primary-kpi").boundingBox();
     expect(kpiBox).not.toBeNull();
     expect((kpiBox?.y ?? 9999) + (kpiBox?.height ?? 0)).toBeLessThanOrEqual(600);
+
+    const stampBox = await page.getByTestId("receipt-stamp").boundingBox();
+    expect(stampBox).not.toBeNull();
+    expect((stampBox?.y ?? 9999) + (stampBox?.height ?? 0)).toBeLessThanOrEqual(600);
+
+    // Switching to avg_of_ratios stamps REJECTED and strikes through the claimed value
+    await page.getByLabel("Aggregation method").selectOption("avg_of_ratios");
+    await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
+    await expect(page.getByTestId("primary-kpi")).toHaveClass(/receipt-value--rejected/);
+    await page.getByLabel("Aggregation method").selectOption("ratio_of_sums");
 
     // Inspector SQL wraps cleanly with no horizontal overflow
     const sqlHasOverflow = await page

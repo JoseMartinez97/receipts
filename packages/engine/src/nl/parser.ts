@@ -200,8 +200,9 @@ export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
     matched.push("metric:checkout_conversion(default)");
   }
 
-  // Period comparison intent
+  // Period comparison intent (not allowed when grouping by event_date)
   const wantsComparison =
+    !groupBy.includes("event_date") &&
     /\b(drop|dropped|fell|fall|decline|worse|better|increase|rose|change|compare|vs|versus|why|previous|prior|trend|period)\b/i.test(
       text,
     );

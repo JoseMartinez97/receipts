@@ -86,4 +86,17 @@ describe("QueryASTSchema metric/method contract", () => {
       QueryASTSchema.parse({ ...base, metric: "checkout_conversion", method: "avg_of_ratios" }),
     ).not.toThrow();
   });
+
+  it("rejects groupBy event_date combined with comparisonWindow", () => {
+    expect(() =>
+      compileAstToSql({
+        metric: "checkout_conversion",
+        method: "ratio_of_sums",
+        window: DATASET_WINDOWS.current,
+        comparisonWindow: DATASET_WINDOWS.baseline,
+        filters: [{ field: "market", op: "eq", value: "DE" }],
+        groupBy: ["event_date"],
+      }),
+    ).toThrow(/event_date/i);
+  });
 });

@@ -71,16 +71,22 @@ const queryShape = {
  * expressed. `avg_of_ratios` stays legal for ratio metrics on purpose: it is
  * a plausible-looking mistake that the Layer-2 linter must catch.
  */
-export const QueryASTSchema = z.discriminatedUnion("metric", [
-  z.object({
-    metric: z.enum(["checkout_conversion", "shipping_rate", "payment_rate"]),
-    method: z.enum(["ratio_of_sums", "avg_of_ratios"]),
-    ...queryShape,
-  }),
-  z.object({ metric: z.literal("revenue_eur"), method: z.literal("sum"), ...queryShape }),
-  z.object({ metric: z.literal("orders"), method: z.literal("sum"), ...queryShape }),
-  z.object({ metric: z.literal("sessions"), method: z.literal("count"), ...queryShape }),
-]);
+export const QueryASTSchema = z
+  .discriminatedUnion("metric", [
+    z.object({
+      metric: z.enum(["checkout_conversion", "shipping_rate", "payment_rate"]),
+      method: z.enum(["ratio_of_sums", "avg_of_ratios"]),
+      ...queryShape,
+    }),
+    z.object({ metric: z.literal("revenue_eur"), method: z.literal("sum"), ...queryShape }),
+    z.object({ metric: z.literal("orders"), method: z.literal("sum"), ...queryShape }),
+    z.object({ metric: z.literal("sessions"), method: z.literal("count"), ...queryShape }),
+  ])
+  .refine((ast) => !(ast.comparisonWindow && ast.groupBy.includes("event_date")), {
+    message:
+      "Cannot group by event_date when comparing two time windows (the dates do not overlap to join).",
+    path: ["groupBy"],
+  });
 
 /** A validated AST (defaults applied). */
 export type QueryAST = z.infer<typeof QueryASTSchema>;

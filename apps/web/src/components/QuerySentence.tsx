@@ -202,13 +202,23 @@ export function QuerySentence({ ast, onChange }: QuerySentenceProps) {
           <option value="device">device</option>
           <option value="market">market</option>
           <option value="product_line">product line</option>
-          <option value="event_date">day</option>
+          <option value="event_date" disabled={isComparing}>
+            day {isComparing ? "(turn off comparison first)" : ""}
+          </option>
         </select>
 
-        <label className="sentence-toggle">
+        <label
+          className="sentence-toggle"
+          title={
+            groupByVal === "event_date"
+              ? "Period comparison cannot be combined with daily breakdown"
+              : undefined
+          }
+        >
           <input
             type="checkbox"
             checked={isComparing}
+            disabled={groupByVal === "event_date"}
             onChange={(e) => onChange(rebuildAst(ast, { compare: e.target.checked }))}
           />
           <span>vs previous 30d</span>

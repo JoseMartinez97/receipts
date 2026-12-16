@@ -193,3 +193,30 @@ export function compileAstToSql(rawAst: QueryASTInput): CompiledQuery {
     table: "checkout_sessions",
   };
 }
+
+/**
+ * Compiles a bounded source-row sample query matching the active AST's window
+ * and filters so the Inspector can display the exact backing sessions.
+ */
+export function compileSourceRowsSql(rawAst: QueryASTInput, limit = 25): string {
+  const ast = QueryASTSchema.parse(rawAst);
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  const where = compileWhereClause(ast.window, ast.filters);
+
+  return [
+    "SELECT",
+    "  session_id,",
+    "  event_date,",
+    "  market,",
+    "  device,",
+    "  product_line,",
+    "  reached_shipping,",
+    "  reached_payment,",
+    "  completed_order,",
+    "  order_value_eur",
+    "FROM checkout_sessions",
+    `WHERE ${where}`,
+    "ORDER BY event_date DESC, session_id DESC",
+    `LIMIT ${safeLimit}`,
+  ].join("\n");
+}

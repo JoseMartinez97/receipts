@@ -1,4 +1,4 @@
-export { type CompiledQuery, compileAstToSql } from "./ast/compiler.js";
+export { type CompiledQuery, compileAstToSql, compileSourceRowsSql } from "./ast/compiler.js";
 export {
   type DateWindow,
   DateWindowSchema,
@@ -19,6 +19,12 @@ export {
   windowLengthDays,
   windowsOverlap,
 } from "./ast/schema.js";
+export {
+  deserializeQueryStateFromParams,
+  type SerializedQueryState,
+  serializeQueryStateToParams,
+  type UrlSurfaceMode,
+} from "./ast/url.js";
 export { createPrng } from "./dataset/prng.js";
 export {
   type CheckoutSessionRow,
@@ -35,6 +41,11 @@ export {
   type GenerateDatasetOptions,
   generateSocarratDataset,
 } from "./dataset/socarrat.js";
+export {
+  DEFAULT_DEMO_QUESTION,
+  type NLParseResult,
+  parseNaturalLanguageToAst,
+} from "./nl/parser.js";
 export {
   detectSimpsonParadox,
   lintAstMethodology,

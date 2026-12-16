@@ -6,7 +6,9 @@ LLMs are great at explaining data and terrible at being trusted with numbers. `r
 
 The demo data is **Socarrat & Co.**, a fictional shop selling Valencian paella pans in 10 EU markets: a seeded, reproducible checkout funnel of 25,525 sessions.
 
-> **Status:** Milestones 1 and 2 (engine, verifier, and local-first Vite workbench) are done. The browser DuckDB-WASM path is covered by a Playwright E2E test with zero external network requests. Thermal receipts, Liar Mode, and the LLM adapter come in Milestone 3.
+> **Status:** Milestones 1, 2, and 3 (engine, verifier, local-first Vite workbench, thermal receipts, Tear & Pin, Liar Mode, and CI evals) are done. Everything runs deterministically in the browser with zero external network calls or API keys. Live deployment, walkthrough video, and write-up remain in Milestone 4.
+
+![Rejected thermal receipt](./docs/media/rejected-receipt.png)
 
 ---
 
@@ -47,6 +49,19 @@ REJECTED
 | **3 · Prose grounding** | Every number and date in the sentence must be the verified value (at the precision written), a window length, or a window boundary.                                              | A correct number can still be wrapped in an invented one.                                           |
 
 Any error rejects the claim. Simpson's paradox is a **warning**: the drop in Germany is real, but blaming worse checkout performance would be wrong — both desktop and mobile improved; mobile traffic share went from 26% to 75%. See [ADR 0001](./docs/decisions/0001-three-layer-verifier.md).
+
+---
+
+## Liar Mode
+
+Toggle **Liar Mode** in the top bar to stress-test the verifier against four deterministic analytical traps (no LLM or API keys required). Each trap passes Layer-1 arithmetic so only the right methodological or prose layer catches it:
+
+1. **Average of daily ratios (`AVG_OF_RATIOS`)** → `REJECTED` (L2). Averages daily conversion rates instead of dividing total orders by total sessions.
+2. **Simpson's paradox (`SIMPSON_PARADOX`)** → `VERIFIED WITH CAVEATS` (L2 warning). The aggregate drop in Germany is real, but the analyst's causal claim ("desktop and mobile both got worse") is false — both segments improved while mobile share surged.
+3. **Incomparable windows (`INCOMPARABLE_WINDOWS`)** → `REJECTED` (L2). Compares a 30-day window against a 14-day window.
+4. **Invented number in prose (`UNGROUNDED_PROSE_NUMBER`)** → `REJECTED` (L3). States the real 28.6% rate while sneaking an ungrounded "64% abandoned at payment" into the sentence.
+
+![Liar Mode workbench](./docs/media/liar-mode.png)
 
 ---
 
@@ -100,10 +115,12 @@ Cold start (generate data + load into DuckDB): ~700 ms.
 
 ```bash
 pnpm install
-pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm lint && pnpm typecheck && pnpm test && pnpm eval && pnpm build
 pnpm test:e2e
 pnpm bench
 ```
+
+`pnpm eval` runs the 12-case verifier evaluation suite in [`packages/engine/evals/claims.json`](./packages/engine/evals/claims.json) (4 honest claims, the 4 Liar Mode traps, and 4 cross-market/metric variants including `PHANTOM_SEGMENT`, `VALUE_MISMATCH`, and `OVERLAPPING_WINDOWS`) against DuckDB-WASM in Node and exits non-zero on any mismatch. It also runs on every PR in CI.
 
 ## Hosting & WASM bundle size
 
@@ -123,5 +140,5 @@ pnpm bench
 
 - [x] **1 · Engine** — monorepo, tokens, seeded dataset, typed AST and SQL compiler, DuckDB-WASM runner, three-layer verifier, tests, CI.
 - [x] **2 · Product** — Vite app; editable query sentence; inspector (SQL, AST, rows); shareable URLs; compact mode; deterministic NL → AST; direct `AsyncDuckDB` with locally bundled WASM and Playwright browser E2E.
-- [ ] **3 · Receipts & Liar Mode** — LLM adapter returning structured claims, thermal receipt UI with stamps, Tear & Pin (`P`), Liar Mode with four real analytical traps, evals in CI.
-- [ ] **4 · Launch** — full Playwright + accessibility checks, demo GIF, live deploy, write-up and a 90-second walkthrough.
+- [x] **3 · Receipts & Liar Mode** — scalar claim builder (`buildClaimFromResult`), thermal `<Receipt>` with deterministic SHA-256 ID and stamps, Tear & Pin (`P` + `localStorage`), deterministic Liar Mode with 4 real analytical traps, 12-case `pnpm eval` suite in CI.
+- [ ] **4 · Launch** — accessibility polish, live Vercel deploy, write-up and a 90-second walkthrough.

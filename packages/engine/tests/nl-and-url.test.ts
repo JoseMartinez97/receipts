@@ -152,6 +152,21 @@ describe("URL query state codec", () => {
     expect(decoded?.question).toBe("Why did DE drop?");
   });
 
+  it('round-trips orderBy for "Which market dropped the most?"', () => {
+    const parsed = parseNaturalLanguageToAst("Which market dropped the most?");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const params = serializeQueryStateToParams(parsed.ast, {
+      question: "Which market dropped the most?",
+    });
+    expect(params.get("orderBy")).toBe("delta_rel_asc");
+
+    const decoded = deserializeQueryStateFromParams(params);
+    expect(decoded?.ast.orderBy).toBe("delta_rel_asc");
+    expect(decoded?.ast).toEqual(parsed.ast);
+  });
+
   it("returns null for invalid metric/method combinations in URL params", () => {
     const bad = new URLSearchParams("metric=sessions&method=ratio_of_sums");
     expect(deserializeQueryStateFromParams(bad)).toBeNull();

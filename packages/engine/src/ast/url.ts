@@ -3,6 +3,7 @@ import {
   type FilterPredicate,
   type GroupByDimension,
   GroupByDimensionSchema,
+  OrderBySchema,
   type QueryAST,
   type QueryASTInput,
   QueryASTSchema,
@@ -44,6 +45,10 @@ export function serializeQueryStateToParams(
 
   if (ast.groupBy.length > 0) {
     params.set("groupBy", ast.groupBy.join(","));
+  }
+
+  if (ast.orderBy) {
+    params.set("orderBy", ast.orderBy);
   }
 
   if (options.surface && options.surface !== "receipt") {
@@ -116,6 +121,13 @@ export function deserializeQueryStateFromParams(
   };
   if (cStart && cEnd) {
     candidate["comparisonWindow"] = { start: cStart, end: cEnd };
+  }
+  const orderByRaw = params.get("orderBy");
+  if (orderByRaw) {
+    const parsedOrder = OrderBySchema.safeParse(orderByRaw);
+    if (parsedOrder.success) {
+      candidate["orderBy"] = parsedOrder.data;
+    }
   }
 
   const parsedAst = QueryASTSchema.safeParse(candidate);

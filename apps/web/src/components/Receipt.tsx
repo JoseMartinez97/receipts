@@ -68,6 +68,54 @@ function extractSimpsonDimension(issue: VerificationIssue): FilterField | null {
   return (match?.[1] as FilterField | undefined) ?? null;
 }
 
+function extractUngroundedTokens(issues: readonly VerificationIssue[]): string[] {
+  const tokens: string[] = [];
+  for (const issue of issues) {
+    if (issue.code !== "UNGROUNDED_PROSE_NUMBER") continue;
+    const quoted = /^"([^"]+)"/.exec(issue.message);
+    if (quoted?.[1]) {
+      tokens.push(quoted[1]);
+      continue;
+    }
+    const dateMatch = /mentions (\d{4}-\d{2}-\d{2})/.exec(issue.message);
+    if (dateMatch?.[1]) {
+      tokens.push(dateMatch[1]);
+    }
+  }
+  return [...new Set(tokens)];
+}
+
+function renderAnnotatedProse(prose: string, ungroundedTokens: readonly string[]): React.ReactNode {
+  if (ungroundedTokens.length === 0) return prose;
+  const escaped = ungroundedTokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(`(${escaped.join("|")})(%)?`, "g");
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+
+  for (const match of prose.matchAll(re)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      parts.push(prose.slice(lastIndex, idx));
+    }
+    const full = match[0];
+    parts.push(
+      <del
+        key={`${idx}-${full}`}
+        className="receipt-prose-bad"
+        data-testid="receipt-ungrounded-token"
+      >
+        {full} [ungrounded]
+      </del>,
+    );
+    lastIndex = idx + full.length;
+  }
+
+  if (lastIndex < prose.length) {
+    parts.push(prose.slice(lastIndex));
+  }
+  return parts;
+}
+
 export function Receipt({
   claim,
   verification,
@@ -93,6 +141,10 @@ export function Receipt({
   const statusLabel = getResultStatusLabel(verification.issues);
   const isRejected = statusLabel === "Rejected";
   const isCaveat = statusLabel === "Verified with caveats";
+  const hasL1OrL2Error = verification.issues.some(
+    (i) => i.severity === "error" && (i.layer === 1 || i.layer === 2),
+  );
+  const ungroundedTokens = extractUngroundedTokens(verification.issues);
   const stampSymbol = isRejected ? "✗" : isCaveat ? "⚠" : "✓";
   const stampClass = isRejected
     ? "receipt-stamp--rejected"
@@ -111,9 +163,9 @@ export function Receipt({
   ] as const;
 
   const claimedFormatted = formatClaimValue(claim.claimedValue, claim.unit);
-  const actualFormatted =
-    verification.actualValue !== null
-      ? formatClaimValue(verification.actualValue, claim.unit)
+  const correctedFormatted =
+    verification.correctedValue !== undefined
+      ? formatClaimValue(verification.correctedValue, claim.unit)
       : null;
 
   return (
@@ -134,17 +186,17 @@ export function Receipt({
 
       <div className="receipt-body">
         <p className="receipt-title">{claim.title}</p>
-        <p className="receipt-prose">{claim.prose}</p>
+        <p className="receipt-prose">{renderAnnotatedProse(claim.prose, ungroundedTokens)}</p>
 
         <div className="receipt-value-row tabular">
-          {isRejected ? (
+          {hasL1OrL2Error ? (
             <>
               <span className="receipt-value receipt-value--rejected" data-testid="primary-kpi">
                 {claimedFormatted}
               </span>
-              {actualFormatted !== null && (
-                <span className="receipt-actual" data-testid="receipt-actual-value">
-                  Actual: {actualFormatted}
+              {correctedFormatted !== null && (
+                <span className="receipt-actual" data-testid="receipt-corrected-value">
+                  Correct: {correctedFormatted}
                 </span>
               )}
             </>

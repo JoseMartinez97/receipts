@@ -68,4 +68,8 @@ export interface VerificationResult {
   readonly issues: readonly VerificationIssue[];
   /** The SQL that was executed for Layer 1 — the receipt's evidence. */
   readonly sql: string;
+  /** Recomputed truth when a fixable L1/L2 error occurred (e.g. ratio_of_sums or matched window). */
+  readonly correctedValue?: number;
+  /** SQL used to compute `correctedValue`. */
+  readonly correctedSql?: string;
 }

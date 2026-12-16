@@ -158,10 +158,14 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await page.getByTestId("liar-mode-toggle").click();
     await expect(page.getByTestId("liar-panel")).toBeVisible();
 
-    // Trap 1: avg_of_ratios -> REJECTED
+    // Trap 1: avg_of_ratios -> REJECTED with struck-through value distinct from Correct value
     await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 1/4");
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("AVG_OF_RATIOS").first()).toBeVisible();
+    const struckText = await page.getByTestId("primary-kpi").textContent();
+    const correctedText = await page.getByTestId("receipt-corrected-value").textContent();
+    expect(correctedText).toContain("Correct:");
+    expect(correctedText).not.toContain(struckText ?? "__");
     await page.getByTestId("reveal-trick-btn").click();
     await expect(page.getByTestId("liar-explanation")).toBeVisible();
 
@@ -177,10 +181,12 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("INCOMPARABLE_WINDOWS").first()).toBeVisible();
 
-    // Trap 4: Ungrounded prose number -> REJECTED
+    // Trap 4: Ungrounded prose number -> REJECTED, value NOT struck through, ungrounded token marked
     await page.getByTestId("next-lie-btn").click();
     await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 4/4");
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("UNGROUNDED_PROSE_NUMBER").first()).toBeVisible();
+    await expect(page.getByTestId("primary-kpi")).not.toHaveClass(/receipt-value--rejected/);
+    await expect(page.getByTestId("receipt-ungrounded-token")).toContainText("64%");
   });
 });

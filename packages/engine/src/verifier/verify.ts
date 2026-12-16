@@ -1,4 +1,5 @@
 import {
+  type DateWindow,
   type FilterField,
   type QueryAST,
   type QueryASTInput,
@@ -223,6 +224,72 @@ async function checkSimpson(
   return findings.map((f) => f.issue);
 }
 
+function formatUtcIsoDate(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function shiftWindowImmediatelyBefore(window: DateWindow): DateWindow {
+  const lenDays = windowLengthDays(window);
+  const endMs = Date.parse(`${window.start}T00:00:00Z`) - 86_400_000;
+  const startMs = endMs - (lenDays - 1) * 86_400_000;
+  return {
+    start: formatUtcIsoDate(startMs),
+    end: formatUtcIsoDate(endMs),
+  };
+}
+
+async function computeCorrection(
+  claim: StructuredClaim,
+  layer1: { actual: number | null; issues: VerificationIssue[] },
+  layer1Result: QueryExecutionResult,
+  layer2Issues: readonly VerificationIssue[],
+  executor: AstExecutor,
+): Promise<{ correctedValue?: number; correctedSql?: string }> {
+  const hasAvgOfRatios = layer2Issues.some((i) => i.code === "AVG_OF_RATIOS");
+  const hasIncomparable = layer2Issues.some((i) => i.code === "INCOMPARABLE_WINDOWS");
+  const hasValueMismatch = layer1.issues.some((i) => i.code === "VALUE_MISMATCH");
+
+  if (hasAvgOfRatios || hasIncomparable) {
+    const fixedComparison = hasIncomparable
+      ? { comparisonWindow: shiftWindowImmediatelyBefore(claim.ast.window) }
+      : {};
+    let correctedAst: QueryASTInput;
+    if (
+      hasAvgOfRatios &&
+      (claim.ast.metric === "checkout_conversion" ||
+        claim.ast.metric === "shipping_rate" ||
+        claim.ast.metric === "payment_rate")
+    ) {
+      correctedAst = {
+        ...claim.ast,
+        method: "ratio_of_sums",
+        ...fixedComparison,
+      };
+    } else {
+      correctedAst = {
+        ...claim.ast,
+        ...fixedComparison,
+      };
+    }
+    const correctedRes = await executor.queryAst(correctedAst);
+    const correctedValue = toNumber(correctedRes.rows[0]?.[resultColumn(claim)]);
+    if (correctedValue !== null) {
+      return { correctedValue, correctedSql: correctedRes.sql };
+    }
+    return {};
+  }
+
+  if (hasValueMismatch && layer1.actual !== null) {
+    return { correctedValue: layer1.actual, correctedSql: layer1Result.sql };
+  }
+
+  return {};
+}
+
 // ---------------------------------------------------------------- Public API
 
 /**
@@ -252,6 +319,8 @@ export async function verifyClaim(
   const layer3 = checkProseGrounding(claim, layer1.issues.length === 0 ? layer1.actual : null);
 
   const issues = [...layer1.issues, ...layer2, ...layer3];
+  const correction = await computeCorrection(claim, layer1, layer1Result, layer2, executor);
+
   return {
     claimId: claim.id,
     status: issues.some((i) => i.severity === "error") ? "rejected" : "verified",
@@ -259,5 +328,9 @@ export async function verifyClaim(
     claimedValue: claim.claimedValue,
     issues,
     sql: layer1Result.sql,
+    ...(correction.correctedValue !== undefined
+      ? { correctedValue: correction.correctedValue }
+      : {}),
+    ...(correction.correctedSql !== undefined ? { correctedSql: correction.correctedSql } : {}),
   };
 }

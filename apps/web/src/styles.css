@@ -683,6 +683,15 @@ select {
   color: var(--rc-ink-secondary);
 }
 
+.receipt-prose-bad {
+  color: var(--rc-status-rejected-ink);
+  background: var(--rc-status-rejected-bg);
+  border-bottom: 1.5px solid var(--rc-status-rejected-ink);
+  padding: 0 3px;
+  border-radius: 2px;
+  font-weight: 700;
+}
+
 .receipt-value-row {
   display: flex;
   align-items: baseline;

@@ -15,7 +15,8 @@
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @receipts/web test:e2e",
     "build": "pnpm -r build",
-    "bench": "pnpm --filter @receipts/engine bench"
+    "bench": "pnpm --filter @receipts/engine bench",
+    "eval": "pnpm --filter @receipts/engine eval"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.0",

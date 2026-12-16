@@ -1,6 +1,12 @@
-import type { StructuredClaim, VerificationResult } from "@receipts/engine";
+import {
+  type StructuredClaim,
+  StructuredClaimSchema,
+  type VerificationResult,
+  ViolationCodeSchema,
+} from "@receipts/engine";
+import { z } from "zod";
 
-export const PINNED_STORAGE_KEY = "receipts:pinned:v1";
+export const PINNED_STORAGE_KEY = "receipts:pinned:v2";
 export const MAX_PINNED_RECEIPTS = 6;
 
 export interface PinnedReceiptItem {
@@ -11,6 +17,33 @@ export interface PinnedReceiptItem {
   readonly currentHeadline?: string;
   readonly cashierLabel?: string;
 }
+
+const VerificationIssueSchema = z.object({
+  layer: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  code: ViolationCodeSchema,
+  severity: z.enum(["error", "warning"]),
+  message: z.string(),
+});
+
+const VerificationResultSchema = z.object({
+  claimId: z.string().min(1),
+  status: z.enum(["verified", "rejected"]),
+  actualValue: z.number().nullable(),
+  claimedValue: z.number(),
+  issues: z.array(VerificationIssueSchema),
+  sql: z.string(),
+  correctedValue: z.number().optional(),
+  correctedSql: z.string().optional(),
+});
+
+export const PinnedReceiptItemSchema = z.object({
+  pinId: z.string().min(1),
+  pinnedAt: z.string().min(1),
+  claim: StructuredClaimSchema,
+  verification: VerificationResultSchema,
+  currentHeadline: z.string().optional(),
+  cashierLabel: z.string().optional(),
+});
 
 export function addPinnedReceipt(
   existing: readonly PinnedReceiptItem[],
@@ -35,7 +68,34 @@ export function loadPinnedReceipts(
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return (parsed as PinnedReceiptItem[]).slice(0, MAX_PINNED_RECEIPTS);
+
+    const valid: PinnedReceiptItem[] = [];
+    for (const entry of parsed) {
+      const checked = PinnedReceiptItemSchema.safeParse(entry);
+      if (checked.success) {
+        const d = checked.data;
+        const v = d.verification;
+        valid.push({
+          pinId: d.pinId,
+          pinnedAt: d.pinnedAt,
+          claim: d.claim,
+          verification: {
+            claimId: v.claimId,
+            status: v.status,
+            actualValue: v.actualValue,
+            claimedValue: v.claimedValue,
+            issues: v.issues,
+            sql: v.sql,
+            ...(v.correctedValue !== undefined ? { correctedValue: v.correctedValue } : {}),
+            ...(v.correctedSql !== undefined ? { correctedSql: v.correctedSql } : {}),
+          },
+          ...(d.currentHeadline !== undefined ? { currentHeadline: d.currentHeadline } : {}),
+          ...(d.cashierLabel !== undefined ? { cashierLabel: d.cashierLabel } : {}),
+        });
+      }
+      if (valid.length >= MAX_PINNED_RECEIPTS) break;
+    }
+    return valid;
   } catch {
     return [];
   }

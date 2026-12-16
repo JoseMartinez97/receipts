@@ -1,5 +1,11 @@
+import { DATASET_WINDOWS, lintAstMethodology } from "@receipts/engine";
 import { describe, expect, it } from "vitest";
-import { formatAbsoluteDelta, formatMetricValue, formatRelativeDelta } from "../src/format.js";
+import {
+  formatAbsoluteDelta,
+  formatMetricValue,
+  formatRelativeDelta,
+  getResultStatusLabel,
+} from "../src/format.js";
 
 describe("@receipts/web formatters", () => {
   it("formats ratio, eur, and count metrics", () => {
@@ -14,5 +20,32 @@ describe("@receipts/web formatters", () => {
     expect(formatRelativeDelta(0.052)).toBe("+5.2%");
     expect(formatAbsoluteDelta(-0.101, "checkout_conversion")).toBe("-10.1 pp");
     expect(formatAbsoluteDelta(0.042, "checkout_conversion")).toBe("+4.2 pp");
+  });
+
+  it("derives result status heading from verification issues and never marks avg_of_ratios as Verified", () => {
+    expect(getResultStatusLabel([])).toBe("Verified");
+
+    expect(
+      getResultStatusLabel([
+        {
+          layer: 2,
+          code: "SIMPSON_PARADOX",
+          severity: "warning",
+          message: "By device: aggregate dropped while every segment rose.",
+        },
+      ]),
+    ).toBe("Verified with caveats");
+
+    const avgOfRatiosIssues = lintAstMethodology({
+      metric: "checkout_conversion",
+      method: "avg_of_ratios",
+      window: DATASET_WINDOWS.current,
+      filters: [{ field: "market", op: "eq", value: "DE" }],
+      groupBy: [],
+    });
+
+    const label = getResultStatusLabel(avgOfRatiosIssues);
+    expect(label).toBe("Rejected");
+    expect(label).not.toContain("Verified");
   });
 });

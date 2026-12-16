@@ -8,6 +8,7 @@ import {
   formatAbsoluteDelta,
   formatMetricValue,
   formatRelativeDelta,
+  getResultStatusLabel,
   MARKET_LABELS,
   METRIC_LABELS,
   PRODUCT_LABELS,
@@ -62,11 +63,12 @@ export function ResultsView({
   }
 
   const firstRow = result.rows[0];
+  const statusLabel = getResultStatusLabel(issues);
 
   return (
     <section className="card" aria-label="Query results">
-      <p className="card-label">
-        Verified Result · {METRIC_LABELS[ast.metric]} · {result.durationMs.toFixed(1)} ms
+      <p className="card-label" data-testid="result-status-heading">
+        {statusLabel} · {METRIC_LABELS[ast.metric]} · {result.durationMs.toFixed(1)} ms
       </p>
 
       {issues.map((issue) => (

@@ -74,37 +74,6 @@ export function ResultsView({
         {statusLabel} · {METRIC_LABELS[ast.metric]} · {result.durationMs.toFixed(1)} ms
       </p>
 
-      {issues.map((issue) => {
-        const finding =
-          issue.code === "SIMPSON_PARADOX"
-            ? simpsonFindings.find((f) => f.issue.message === issue.message)
-            : undefined;
-        return (
-          <div
-            key={`${issue.code}-${issue.message}`}
-            className={`banner ${issue.severity === "error" ? "banner--error" : "banner--warning"}`}
-            role={issue.severity === "error" ? "alert" : "status"}
-            style={{ marginBottom: 14 }}
-          >
-            <div>
-              <p className="banner-title">
-                L{issue.layer} · {issue.code} ({issue.severity.toUpperCase()})
-              </p>
-              <p className="banner-body">{issue.message}</p>
-            </div>
-            {finding && !groupDim && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onBreakDownBy(finding.dimension)}
-              >
-                Break down by {finding.dimension.replaceAll("_", " ")} →
-              </button>
-            )}
-          </div>
-        );
-      })}
-
       {!groupDim && firstRow ? (
         <div>
           <div className="kpi-row">
@@ -234,6 +203,37 @@ export function ResultsView({
       ) : (
         <p className="banner-body">No rows matched the current filters.</p>
       )}
+
+      {issues.map((issue) => {
+        const finding =
+          issue.code === "SIMPSON_PARADOX"
+            ? simpsonFindings.find((f) => f.issue.message === issue.message)
+            : undefined;
+        return (
+          <div
+            key={`${issue.code}-${issue.message}`}
+            className={`banner ${issue.severity === "error" ? "banner--error" : "banner--warning"}`}
+            role={issue.severity === "error" ? "alert" : "status"}
+            style={{ marginTop: 14 }}
+          >
+            <div>
+              <p className="banner-title">
+                L{issue.layer} · {issue.code} ({issue.severity.toUpperCase()})
+              </p>
+              <p className="banner-body">{issue.message}</p>
+            </div>
+            {finding && !groupDim && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onBreakDownBy(finding.dimension)}
+              >
+                Break down by {finding.dimension.replaceAll("_", " ")} →
+              </button>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

@@ -67,4 +67,40 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await expect(page.getByRole("cell", { name: "Burner Kit" })).toBeVisible();
     await expect(page).toHaveURL(/metric=revenue_eur/);
   });
+
+  test("keeps primary KPI above the fold at 800x600, wraps SQL without horizontal scroll, and clears q when editing sentence", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.goto("/");
+
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+
+    // Primary KPI + delta must be visible at 800x600 without scrolling
+    const kpiBox = await page.getByTestId("primary-kpi").boundingBox();
+    expect(kpiBox).not.toBeNull();
+    expect((kpiBox?.y ?? 9999) + (kpiBox?.height ?? 0)).toBeLessThanOrEqual(600);
+
+    // Inspector SQL wraps cleanly with no horizontal overflow
+    const sqlHasOverflow = await page
+      .getByTestId("inspector-sql")
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(sqlHasOverflow).toBe(false);
+
+    // Editing the query sentence clears `q` from the URL and clears the NL input
+    await page.getByLabel("Market").selectOption("ES");
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(page.getByLabel("Ask a question about Socarrat & Co. checkout data")).toHaveValue(
+      "",
+    );
+
+    // Unrecognized NL input displays notice and does not render global conversion
+    const nlInput = page.getByLabel("Ask a question about Socarrat & Co. checkout data");
+    await nlInput.fill("bananas");
+    await page.getByRole("button", { name: "Run query" }).click();
+    await expect(page.getByTestId("nl-unrecognized")).toBeVisible();
+    await expect(page.getByTestId("primary-kpi")).toHaveCount(0);
+  });
 });

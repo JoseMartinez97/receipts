@@ -56,7 +56,7 @@ export function App() {
   const [question, setQuestion] = useState<string>(initial.current.question);
   const [nlNotice, setNlNotice] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
-  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [copyLinkStatus, setCopyLinkStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const [session, setSession] = useState<BrowserDuckDbSession | null>(null);
   const [initInfo, setInitInfo] = useState<InitResponsePayload | null>(null);
@@ -184,9 +184,13 @@ export function App() {
   }
 
   async function handleCopyLink() {
-    await navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 1500);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopyLinkStatus("copied");
+    } catch {
+      setCopyLinkStatus("failed");
+    }
+    setTimeout(() => setCopyLinkStatus("idle"), 2000);
   }
 
   return (
@@ -232,7 +236,11 @@ export function App() {
           </button>
 
           <button type="button" className="btn" onClick={() => void handleCopyLink()}>
-            {copiedLink ? "Link copied" : "Share URL"}
+            {copyLinkStatus === "copied"
+              ? "Link copied"
+              : copyLinkStatus === "failed"
+                ? "Clipboard unavailable"
+                : "Share URL"}
           </button>
         </div>
       </header>
@@ -286,6 +294,7 @@ export function App() {
             ast={ast}
             onChange={(next) => {
               setNlNotice(null);
+              setQuestion("");
               setAst(next);
             }}
           />

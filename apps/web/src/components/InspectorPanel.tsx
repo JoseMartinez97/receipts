@@ -17,15 +17,19 @@ export function InspectorPanel({
   sourceRowsDurationMs,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("sql");
-  const [copiedSql, setCopiedSql] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const sql = result?.sql ?? "-- Waiting for DuckDB-WASM…";
 
   async function handleCopySql() {
     if (!result) return;
-    await navigator.clipboard.writeText(result.sql);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 1500);
+    try {
+      await navigator.clipboard.writeText(result.sql);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+    setTimeout(() => setCopyStatus("idle"), 2000);
   }
 
   return (
@@ -63,7 +67,11 @@ export function InspectorPanel({
 
         {tab === "sql" && (
           <button type="button" className="btn" onClick={() => void handleCopySql()}>
-            {copiedSql ? "Copied" : "Copy SQL"}
+            {copyStatus === "copied"
+              ? "Copied"
+              : copyStatus === "failed"
+                ? "Copy failed"
+                : "Copy SQL"}
           </button>
         )}
       </div>

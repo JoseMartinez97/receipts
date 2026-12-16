@@ -78,3 +78,9 @@ export type {
   QueryExecutionResult,
   SqlRow,
 } from "./worker/protocol.js";
+export {
+  CHECKOUT_SESSIONS_SCHEMA,
+  CREATE_CHECKOUT_SESSIONS_SQL,
+  formatSocarratCsv,
+  normalizeCellValue,
+} from "./worker/shared.js";

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DATASET_WINDOWS, detectSimpsonParadox } from "../src/index.js";
+import { CHECKOUT_SESSIONS_SCHEMA, DATASET_WINDOWS, detectSimpsonParadox } from "../src/index.js";
 import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
 
 describe("DuckDB-WASM execution against Socarrat & Co.", () => {
@@ -74,5 +74,21 @@ describe("DuckDB-WASM execution against Socarrat & Co.", () => {
     expect(invalidVal).toBeGreaterThan(0);
     // Weekend volume spikes with lower CVR cause unweighted daily average to diverge from true ratio
     expect(Math.abs(validVal - invalidVal)).toBeGreaterThan(0.001);
+  });
+
+  it("loads checkout_sessions with the exact shared typed schema (event_date DATE)", () => {
+    const described = session.querySql("DESCRIBE checkout_sessions");
+    const actualSchema = described.rows.map((r) => [
+      String(r["column_name"]),
+      String(r["column_type"]),
+    ]);
+
+    expect(actualSchema).toEqual(CHECKOUT_SESSIONS_SCHEMA);
+
+    // Ensure DATE values normalize cleanly to YYYY-MM-DD strings
+    const sample = session.querySql(
+      "SELECT event_date FROM checkout_sessions ORDER BY event_date DESC LIMIT 1",
+    );
+    expect(sample.rows[0]?.["event_date"]).toBe("2026-03-01");
   });
 });

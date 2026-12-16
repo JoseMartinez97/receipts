@@ -3,18 +3,15 @@ import * as duckdb from "@duckdb/duckdb-wasm/blocking";
 import { compileAstToSql } from "../ast/compiler.js";
 import type { QueryASTInput } from "../ast/schema.js";
 import { DEFAULT_SOCARRAT_SEED, generateSocarratDataset } from "../dataset/socarrat.js";
-import type { InitResponsePayload, QueryExecutionResult, SqlRow } from "./protocol.js";
+import type { InitResponsePayload, QueryExecutionResult } from "./protocol.js";
+import {
+  CREATE_CHECKOUT_SESSIONS_SQL,
+  formatSocarratCsv,
+  runQuerySqlSync,
+  SOCARRAT_CSV_FILENAME,
+} from "./shared.js";
 
 const require = createRequire(import.meta.url);
-
-function normalizeCellValue(val: unknown): string | number | boolean | null {
-  if (val === null || val === undefined) return null;
-  if (typeof val === "bigint") return Number(val);
-  if (typeof val === "number" || typeof val === "string" || typeof val === "boolean") {
-    return val;
-  }
-  return String(val);
-}
 
 export interface NodeDuckDbSession {
   readonly initInfo: InitResponsePayload;
@@ -25,7 +22,7 @@ export interface NodeDuckDbSession {
 
 /**
  * Real DuckDB-WASM execution engine for Node (Vitest, CI evals, and benchmarks).
- * Runs the exact same compiled DuckDB SQL against the seeded Socarrat & Co. dataset.
+ * Uses the exact same CSV loader and typed schema as the browser executor.
  */
 export async function createNodeDuckDbSession(
   seed: number = DEFAULT_SOCARRAT_SEED,
@@ -48,12 +45,10 @@ export async function createNodeDuckDbSession(
   await db.instantiate();
 
   const rows = generateSocarratDataset({ seed });
-  db.registerFileText("socarrat.json", JSON.stringify(rows));
+  db.registerFileText(SOCARRAT_CSV_FILENAME, formatSocarratCsv(rows));
 
   const conn = db.connect();
-  conn.query(
-    "CREATE OR REPLACE TABLE checkout_sessions AS SELECT * FROM read_json_auto('socarrat.json')",
-  );
+  conn.query(CREATE_CHECKOUT_SESSIONS_SQL);
 
   const initInfo: InitResponsePayload = {
     totalRows: rows.length,
@@ -62,25 +57,7 @@ export async function createNodeDuckDbSession(
   };
 
   function querySql(sql: string): QueryExecutionResult {
-    const qStart = performance.now();
-    const table = conn.query(sql);
-    const durationMs = Math.round((performance.now() - qStart) * 100) / 100;
-
-    const resultRows: SqlRow[] = table.toArray().map((row) => {
-      const raw = row.toJSON() as Record<string, unknown>;
-      const normalized: SqlRow = {};
-      for (const [k, v] of Object.entries(raw)) {
-        normalized[k] = normalizeCellValue(v);
-      }
-      return normalized;
-    });
-
-    return {
-      rows: resultRows,
-      sql,
-      durationMs,
-      rowCount: resultRows.length,
-    };
+    return runQuerySqlSync(conn, sql);
   }
 
   return {

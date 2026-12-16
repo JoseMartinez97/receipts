@@ -2,44 +2,92 @@
 
 **Verifiable AI analytics. Every claim prints a receipt.**
 
-`receipts` is an interactive analytics workbench built around a simple premise: never trust an LLM's numbers without deterministic proof. Every analytical claim is structured as a typed AST, compiled to DuckDB SQL, executed in a Web Worker against real data (**Socarrat & Co.**, a seeded 10-market EU eCommerce dataset), and audited by a **3-layer deterministic verifier** before being stamped `VERIFIED` or `REJECTED`.
+LLMs are great at explaining data and terrible at being trusted with numbers. `receipts` takes a strict position: the model never gets the last word on a number. Every analytical claim is a **structured object** — a typed query AST, the value it should produce, and the sentence that will be shown — and a deterministic verifier checks it before it is printed as `VERIFIED` or `REJECTED`.
 
-> **Current status:** Milestone 1 (Core Engine, Tokens, DuckDB-WASM Worker, Tests & CI) complete. Interactive UI, Thermal Receipt Printer, and Liar Mode arrive in Milestones 2–3.
+The demo data is **Socarrat & Co.**, a fictional shop selling Valencian paella pans in 10 EU markets: a seeded, reproducible checkout funnel of 25,525 sessions.
+
+> **Status:** Milestone 1 (engine + verifier) is done. The UI — thermal receipts, Liar Mode, the editable query sentence — comes in Milestones 2–3. The browser Web Worker path exists but is not covered by tests yet; all tests run the same SQL on DuckDB-WASM in Node.
 
 ---
 
-## Architecture (Milestone 1)
+## What the verifier does
+
+```ts
+await verifyClaim(
+  {
+    id: "de-drop",
+    title: "DE checkout conversion",
+    ast: {
+      metric: "checkout_conversion",
+      method: "ratio_of_sums",
+      window: current,
+      comparisonWindow: baseline,
+      filters: [{ field: "market", op: "eq", value: "DE" }],
+    },
+    claimedValue: -0.42,
+    unit: "relative_delta",
+    prose: "DE checkout conversion fell 42% vs the previous 30 days.",
+  },
+  engine,
+);
+```
+
+```text
+REJECTED
+  L1 VALUE_MISMATCH           Claimed -42.0%, but the query returns -26.0%.
+  L2 SIMPSON_PARADOX (warning) By device: the aggregate dropped, but every segment
+                               (desktop, mobile) rose: the change comes from a shift in mix.
+  L3 UNGROUNDED_PROSE_NUMBER   "42" in the text does not match any verified number.
+```
+
+| Layer                   | Checks                                                                                                                                                                           | Why it is needed                                                                                    |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **1 · Execution**       | Re-runs the claim's AST on DuckDB and compares the number (per-unit tolerance).                                                                                                  | Catches invented or mis-copied values.                                                              |
+| **2 · Methodology**     | Lints the AST: average of daily ratios, unequal or overlapping windows, segments that do not exist. Looks for Simpson's paradox on every dimension the claim does not filter on. | Layer 1 is not enough: a query that uses `avg_of_ratios` reproduces its own wrong number perfectly. |
+| **3 · Prose grounding** | Every number and date in the sentence must be the verified value (at the precision written), a window length, or a window boundary.                                              | A correct number can still be wrapped in an invented one.                                           |
+
+Any error rejects the claim. Simpson's paradox is a **warning**: the drop in Germany is real, but blaming worse checkout performance would be wrong — both desktop and mobile improved; mobile traffic share went from 26% to 75%. See [ADR 0001](./docs/decisions/0001-three-layer-verifier.md).
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  A["QueryAST (Zod)"] --> B["Layer-2 Methodological Linter"]
-  A --> C["Pure SQL Compiler"]
-  C --> D["DuckDB-WASM Web Worker"]
-  D --> E["Socarrat & Co. Seeded Dataset (25,525 rows)"]
-  D --> F["Verified Result + Timing + Row Evidence"]
+  LLM["LLM (Milestone 3)"] -- "StructuredClaim (Zod)" --> V["verifyClaim()"]
+  V --> L2["L2 · methodology lint"]
+  V --> C["AST → SQL compiler"]
+  C --> D["DuckDB-WASM<br/>(Web Worker / Node)"]
+  D --> DS["Socarrat & Co.<br/>25,525 seeded rows"]
+  D --> L1["L1 · value check"]
+  L1 --> L3["L3 · prose grounding"]
+  L2 --> R["VERIFIED / REJECTED + evidence SQL"]
+  L3 --> R
 ```
 
-### Packages
+- **[`packages/engine`](./packages/engine)** — no UI dependencies.
+  - `dataset/` — Mulberry32-seeded generator. Germany contains a real Simpson's paradox; its realised values are pinned in tests.
+  - `ast/` — `QueryAST` is a discriminated union on `metric`, so each metric only accepts methods that make sense (`sessions` + `ratio_of_sums` cannot be expressed). The compiler emits SQL from whitelisted identifiers and escaped literals only.
+  - `verifier/` — `verifyClaim()` and the three layers above.
+  - `worker/` — typed RPC client for the browser worker, plus a Node runner used by tests and benchmarks.
+- **[`packages/tokens`](./packages/tokens)** — design tokens for the two surfaces (`receipt` and dense `compact` table), with `prefers-reduced-motion` handled in the generated CSS.
 
-- [`packages/engine`](./packages/engine): Strict TypeScript analytics & verification engine with zero UI dependencies.
-  - **Seeded dataset (`socarrat.ts`):** Deterministic Mulberry32 generator producing `25,525` checkout funnel sessions across 10 EU markets (`ES`, `DE`, `FR`, `IT`, `NL`, `BE`, `AT`, `PT`, `SE`, `PL`). Germany (`DE`) is mathematically seeded with a genuine **Simpson's Paradox** (overall checkout conversion drops >15% while both desktop and mobile conversion individually rise due to a mobile traffic mix shift).
-  - **Typed AST & Pure SQL Compiler (`ast/`):** Zod-validated `QueryAST` supporting both valid aggregations (`ratio_of_sums`) and analytical anti-patterns (`avg_of_ratios`, unequal/overlapping windows, unknown segments) so the verifier can audit and prove faulty queries.
-  - **DuckDB-WASM Worker (`worker/`):** Browser Web Worker + typed Promise RPC client (`duckdb.worker.ts`, `client.ts`) and Node DuckDB-WASM runner (`node-executor.ts`) executing the exact same compiled SQL in tests and benchmarks.
-  - **Layer-2 Methodological Linter (`verifier/`):** Deterministic rules catching `AVG_OF_RATIOS`, `INCOMPARABLE_WINDOWS`, `OVERLAPPING_WINDOWS`, `PHANTOM_SEGMENT`, and `SIMPSON_PARADOX`.
-- [`packages/tokens`](./packages/tokens): Design tokens for both **thermal receipt** (`receipt`) and **enterprise dense table** (`compact`) surfaces, including `prefers-reduced-motion` CSS generation.
+TypeScript runs with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature`. CI runs Biome, typecheck, tests and build on every PR.
 
 ---
 
-## Measured Benchmarks
+## Benchmarks
 
-Reproducible via `pnpm bench` (`seed=20260301`, `25,525` rows, DuckDB-WASM in Node, 15 iterations after warmup):
+`pnpm bench` — DuckDB-WASM **in Node** (not yet measured in the browser), Apple M1 Pro, 25,525 rows, 15 runs after warm-up:
 
-| Query                                            |    Median |       p95 |
-| :----------------------------------------------- | --------: | --------: |
-| DE checkout conversion YoP (`ratio_of_sums`)     | `2.26 ms` | `3.12 ms` |
-| DE checkout conversion by device (Simpson check) | `3.57 ms` | `4.19 ms` |
-| All 10 EU markets breakdown                      | `2.78 ms` | `3.16 ms` |
-| DE anti-pattern `avg_of_ratios` (daily CTE)      | `0.95 ms` | `1.43 ms` |
+| Query                                   | Median |    p95 |
+| :-------------------------------------- | -----: | -----: |
+| DE conversion, period over period       | 2.7 ms | 3.2 ms |
+| DE conversion by device (Simpson check) | 3.6 ms | 4.9 ms |
+| Conversion by market, all 10 markets    | 3.2 ms | 4.0 ms |
+| DE `avg_of_ratios` (daily subquery)     | 1.1 ms | 2.1 ms |
+
+Cold start (generate data + load into DuckDB): ~700 ms.
 
 ---
 
@@ -47,16 +95,13 @@ Reproducible via `pnpm bench` (`seed=20260301`, `25,525` rows, DuckDB-WASM in No
 
 ```bash
 pnpm install
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
 pnpm bench
 ```
 
 ## Roadmap
 
-- [x] **Milestone 1 — Engine:** Strict TS monorepo, `@receipts/tokens`, seeded Socarrat & Co. dataset, Zod AST, SQL compiler, DuckDB-WASM worker, unit/integration tests, reproducible benchmarks, GitHub Actions CI.
-- [ ] **Milestone 2 — Product:** Editable sentence query builder, SQL/AST Inspector drawer, shareable URL state, Compact Table mode, deterministic NL-to-AST (+ optional LLM adapter).
-- [ ] **Milestone 3 — Verification & Craft:** 3-layer verifier (execution + AST methodology + prose grounding), thermal receipt UI with `VERIFIED`/`REJECTED` stamps, Tear & Pin (`P`), Liar Mode with 4 real analytical traps, CI evals.
-- [ ] **Milestone 4 — Launch:** Playwright e2e + a11y checks, visual README with demo GIF, live deployment, write-up & 90s walkthrough video.
+- [x] **1 · Engine** — monorepo, tokens, seeded dataset, typed AST and SQL compiler, DuckDB-WASM runner, three-layer verifier, tests, CI.
+- [ ] **2 · Product** — Vite app; editable query sentence; inspector (SQL, AST, rows); shareable URLs; compact mode; deterministic NL → AST. Simplify the worker setup and bundle DuckDB locally instead of loading it from a CDN.
+- [ ] **3 · Receipts & Liar Mode** — LLM adapter returning structured claims, thermal receipt UI with stamps, Tear & Pin (`P`), Liar Mode with four real analytical traps, evals in CI.
+- [ ] **4 · Launch** — Playwright + accessibility checks, demo GIF, live deploy, write-up and a 90-second walkthrough.

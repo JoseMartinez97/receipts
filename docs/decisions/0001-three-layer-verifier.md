@@ -35,3 +35,13 @@ Layer 3 grounds the prose against the **verified** value only. If Layer 1 fails,
 - Claims are scalar (no `groupBy`). A breakdown becomes several claims, one receipt each — which suits the UI.
 - The Simpson check costs one extra query per unfiltered dimension (≈3–4 ms each on 25k rows).
 - Layer 3 is deliberately strict and will reject harmless numbers ("top 3 markets"). Loosening it is a later, explicit decision rather than a silent gap.
+
+---
+
+## Addendum (2026-12-16) — Corrections, causal prose checks, and comparison endpoints
+
+Three targeted extensions were added to `verifyClaim()` after Milestone 3 review:
+
+1. **Recomputed truth (`correctedValue` & `correctedSql`):** Re-running a methodologically broken query (e.g., `AVG_OF_RATIOS` or `INCOMPARABLE_WINDOWS`) reproduces the wrong number, so displaying `Actual: <actualValue>` on a rejected receipt echoed the mistake. `VerificationResult` now optionally returns `correctedValue` and `correctedSql`, computed by fixing the AST (`method: "ratio_of_sums"` for `AVG_OF_RATIOS`; an immediately preceding equal-length `comparisonWindow` for `INCOMPARABLE_WINDOWS`; or `actualValue` directly for `VALUE_MISMATCH`). The receipt strikes through the headline value only on L1/L2 errors and shows `Correct: <correctedValue>` when available; on L3-only rejections, the headline stays intact and the offending token is struck through inline in the prose.
+2. **Causal prose check (`CONTRADICTED_CAUSAL_PROSE` in Layer 3):** `SimpsonFinding` now carries the actual per-segment deltas (`subgroups`). Layer 3 conservatively splits the prose into clauses and flags `CONTRADICTED_CAUSAL_PROSE` (error) when a clause explicitly names segments of a Simpson dimension together with a direction verb (`fell`, `got worse`, `declined` vs `rose`, `improved`, `grew`) that contradicts those segments' actual deltas. Neutral prose or accurate subgroup descriptions remain `verified` with the `SIMPSON_PARADOX` warning.
+3. **Comparison endpoint grounding in Layer 3 & window gating:** On comparison queries, Layer 3 now also grounds `baseline_value` and `current_value` from the Layer 1 row (at display scale and written precision), enabling natural prose like `"fell from 38.7% to 28.6% (−26.0%)"` while still rejecting forged endpoints. When Layer 2 already reports `INCOMPARABLE_WINDOWS` or `OVERLAPPING_WINDOWS`, the Simpson check is skipped so invalid window comparisons do not produce misleading subgroup warnings.

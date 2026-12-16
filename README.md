@@ -54,14 +54,16 @@ Any error rejects the claim. Simpson's paradox is a **warning**: the drop in Ger
 
 ## Liar Mode
 
-Toggle **Liar Mode** in the top bar to stress-test the verifier against four deterministic analytical traps (no LLM or API keys required). Each trap passes Layer-1 arithmetic so only the right methodological or prose layer catches it:
+Toggle **Liar Mode** in the top bar to stress-test the verifier against four deterministic analytical traps (no LLM or API keys required). Each trap passes Layer-1 arithmetic so only the right methodological or prose layer catches it — and **all four end in `REJECTED`**:
 
-1. **Average of daily ratios (`AVG_OF_RATIOS`)** → `REJECTED` (L2). Averages daily conversion rates instead of dividing total orders by total sessions.
-2. **Simpson's paradox (`SIMPSON_PARADOX`)** → `VERIFIED WITH CAVEATS` (L2 warning). The aggregate drop in Germany is real, but the analyst's causal claim ("desktop and mobile both got worse") is false — both segments improved while mobile share surged.
-3. **Incomparable windows (`INCOMPARABLE_WINDOWS`)** → `REJECTED` (L2). Compares a 30-day window against a 14-day window.
-4. **Invented number in prose (`UNGROUNDED_PROSE_NUMBER`)** → `REJECTED` (L3). States the real 28.6% rate while sneaking an ungrounded "64% abandoned at payment" into the sentence.
+1. **Average of daily ratios (`AVG_OF_RATIOS`)** → `REJECTED` (L2). Averages daily conversion rates (`29.1%`) instead of dividing total orders by total sessions (`Correct: 28.6%`).
+2. **Simpson's paradox + false causal claim (`SIMPSON_PARADOX` + `CONTRADICTED_CAUSAL_PROSE`)** → `REJECTED` (L2 warning + L3 error). The `-26.0%` aggregate drop is real, but the analyst's causal claim ("desktop and mobile both got worse") contradicts the actual positive deltas of both segments.
+3. **Incomparable windows (`INCOMPARABLE_WINDOWS`)** → `REJECTED` (L2). Compares a 30-day window against a 14-day window (`Correct:` recomputed on a matched 30d-vs-30d comparison).
+4. **Invented number in prose (`UNGROUNDED_PROSE_NUMBER`)** → `REJECTED` (L3). States the real `28.6%` rate (kept unstruck) while sneaking an ungrounded `"64% abandoned at payment"` (struck through inline in the prose).
 
 ![Liar Mode workbench](./docs/media/liar-mode.png)
+
+![Simpson's paradox rejected receipt](./docs/media/simpson-rejected.png)
 
 ---
 

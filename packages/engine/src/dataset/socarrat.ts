@@ -25,10 +25,14 @@ interface MarketProfile {
  *
  * Germany (DE) intentionally exhibits a genuine Simpson's Paradox between
  * baseline (2026-01-01..2026-01-30) and current (2026-01-31..2026-03-01):
- *   - Desktop CVR rises slightly (46% -> 48%)
- *   - Mobile CVR rises slightly (20% -> 22%)
- *   - Mobile traffic share surges from 30% -> 72% after a social campaign
- *   - As a result, aggregate DE checkout conversion drops sharply (~38% -> ~29%)
+ *   - Desktop CVR rises (profile 46% -> 51%)
+ *   - Mobile CVR rises (profile 18% -> 24%)
+ *   - Mobile traffic share surges (profile 26% -> 76%) after a social campaign
+ *   - As a result, aggregate DE checkout conversion drops sharply.
+ *
+ * Profile values are generator inputs (before weekday/weekend offsets and
+ * sampling noise). Realised values for the default seed are asserted in
+ * tests/dataset.test.ts, so this comment can never silently drift from the data.
  */
 const MARKET_PROFILES: Record<MarketCode, MarketProfile> = {
   DE: {

@@ -65,5 +65,17 @@ describe("Socarrat & Co. seeded dataset", () => {
     // Yet BOTH desktop and mobile individually improved
     expect(desktopCurrent).toBeGreaterThan(desktopBaseline);
     expect(mobileCurrent).toBeGreaterThan(mobileBaseline);
+
+    // Pin realised values for the default seed (documented in README).
+    const mobileShare = (subset: typeof deRows) =>
+      subset.filter((r) => r.device === "mobile").length / subset.length;
+    expect(aggBaseline).toBeCloseTo(0.387, 2);
+    expect(aggCurrent).toBeCloseTo(0.286, 2);
+    expect(desktopBaseline).toBeCloseTo(0.458, 2);
+    expect(desktopCurrent).toBeCloseTo(0.502, 2);
+    expect(mobileBaseline).toBeCloseTo(0.185, 2);
+    expect(mobileCurrent).toBeCloseTo(0.215, 2);
+    expect(mobileShare(baseline)).toBeCloseTo(0.261, 2);
+    expect(mobileShare(current)).toBeCloseTo(0.752, 2);
   });
 });

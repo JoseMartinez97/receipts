@@ -43,6 +43,9 @@ function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: 
     };
   }
   const parsed = parseNaturalLanguageToAst(DEFAULT_DEMO_QUESTION);
+  if (!parsed.ok) {
+    throw new Error("Default demo question failed to parse");
+  }
   return {
     ast: parsed.ast,
     surface: "receipt",
@@ -55,6 +58,7 @@ export function App() {
   const [ast, setAst] = useState<QueryAST>(initial.current.ast);
   const [surface, setSurface] = useState<UrlSurfaceMode>(initial.current.surface);
   const [question, setQuestion] = useState<string>(initial.current.question);
+  const [nlNotice, setNlNotice] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
 
@@ -187,12 +191,22 @@ export function App() {
   function handleAskSubmit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = parseNaturalLanguageToAst(question);
+    if (!parsed.ok) {
+      setNlNotice(parsed.reason);
+      return;
+    }
+    setNlNotice(null);
     setAst(parsed.ast);
   }
 
   function handlePresetClick(preset: string) {
     setQuestion(preset);
     const parsed = parseNaturalLanguageToAst(preset);
+    if (!parsed.ok) {
+      setNlNotice(parsed.reason);
+      return;
+    }
+    setNlNotice(null);
     setAst(parsed.ast);
   }
 
@@ -284,18 +298,39 @@ export function App() {
                 </button>
               ))}
             </div>
+            {nlNotice && (
+              <div
+                className="banner banner--warning"
+                role="status"
+                data-testid="nl-unrecognized"
+                style={{ marginTop: 12 }}
+              >
+                <div>
+                  <p className="banner-title">QUERY NOT UNDERSTOOD</p>
+                  <p className="banner-body">{nlNotice}</p>
+                </div>
+              </div>
+            )}
           </section>
 
-          <QuerySentence ast={ast} onChange={setAst} />
-
-          <ResultsView
+          <QuerySentence
             ast={ast}
-            result={result}
-            issues={issues}
-            loading={queryLoading}
-            error={engineError}
-            onBreakDownBy={handleBreakDownBy}
+            onChange={(next) => {
+              setNlNotice(null);
+              setAst(next);
+            }}
           />
+
+          {!nlNotice && (
+            <ResultsView
+              ast={ast}
+              result={result}
+              issues={issues}
+              loading={queryLoading}
+              error={engineError}
+              onBreakDownBy={handleBreakDownBy}
+            />
+          )}
         </div>
 
         {inspectorOpen && (

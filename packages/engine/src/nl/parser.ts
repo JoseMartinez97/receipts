@@ -13,23 +13,39 @@ import {
   type ProductLine,
 } from "../dataset/schema.js";
 
-export interface NLParseResult {
-  readonly ast: QueryAST;
-  readonly matchedTokens: readonly string[];
-  readonly summary: string;
-}
+export type NLParseResult =
+  | {
+      readonly ok: true;
+      readonly ast: QueryAST;
+      readonly matchedTokens: readonly string[];
+      readonly summary: string;
+    }
+  | {
+      readonly ok: false;
+      readonly input: string;
+      readonly reason: string;
+    };
 
-const MARKET_PATTERNS: ReadonlyArray<{ readonly code: MarketCode; readonly re: RegExp }> = [
-  { code: "DE", re: /\b(germany|german|de)\b/i },
-  { code: "ES", re: /\b(spain|spanish|valencia|es)\b/i },
-  { code: "FR", re: /\b(france|french|fr)\b/i },
-  { code: "IT", re: /\b(italy|italian|it)\b/i },
-  { code: "NL", re: /\b(netherlands|dutch|nl)\b/i },
-  { code: "BE", re: /\b(belgium|belgian|be)\b/i },
-  { code: "AT", re: /\b(austria|austrian|at)\b/i },
-  { code: "PT", re: /\b(portugal|portuguese|pt)\b/i },
-  { code: "SE", re: /\b(sweden|swedish|se)\b/i },
-  { code: "PL", re: /\b(poland|polish|pl)\b/i },
+/**
+ * Country names match case-insensitively; 2-letter ISO codes only match as
+ * standalone UPPERCASE words so English words like "at", "it", and "be"
+ * are never mistaken for Austria, Italy, or Belgium.
+ */
+const MARKET_PATTERNS: ReadonlyArray<{
+  readonly code: MarketCode;
+  readonly nameRe: RegExp;
+  readonly codeRe: RegExp;
+}> = [
+  { code: "DE", nameRe: /\b(germany|german)\b/i, codeRe: /\bDE\b/ },
+  { code: "ES", nameRe: /\b(spain|spanish|valencia)\b/i, codeRe: /\bES\b/ },
+  { code: "FR", nameRe: /\b(france|french)\b/i, codeRe: /\bFR\b/ },
+  { code: "IT", nameRe: /\b(italy|italian)\b/i, codeRe: /\bIT\b/ },
+  { code: "NL", nameRe: /\b(netherlands|dutch)\b/i, codeRe: /\bNL\b/ },
+  { code: "BE", nameRe: /\b(belgium|belgian)\b/i, codeRe: /\bBE\b/ },
+  { code: "AT", nameRe: /\b(austria|austrian)\b/i, codeRe: /\bAT\b/ },
+  { code: "PT", nameRe: /\b(portugal|portuguese)\b/i, codeRe: /\bPT\b/ },
+  { code: "SE", nameRe: /\b(sweden|swedish)\b/i, codeRe: /\bSE\b/ },
+  { code: "PL", nameRe: /\b(poland|polish)\b/i, codeRe: /\bPL\b/ },
 ];
 
 const PRODUCT_PATTERNS: ReadonlyArray<{ readonly line: ProductLine; readonly re: RegExp }> = [
@@ -39,7 +55,7 @@ const PRODUCT_PATTERNS: ReadonlyArray<{ readonly line: ProductLine; readonly re:
   { line: "accessories", re: /\b(accessories|accessory)\b/i },
 ];
 
-function detectMetric(text: string, matched: string[]): MetricName {
+function detectExplicitMetric(text: string, matched: string[]): MetricName | null {
   if (/\b(revenue|sales|eur|euros|gmv)\b/i.test(text)) {
     matched.push("metric:revenue_eur");
     return "revenue_eur";
@@ -60,8 +76,11 @@ function detectMetric(text: string, matched: string[]): MetricName {
     matched.push("metric:sessions");
     return "sessions";
   }
-  matched.push("metric:checkout_conversion");
-  return "checkout_conversion";
+  if (/\b(conversion|cvr|checkout)\b/i.test(text)) {
+    matched.push("metric:checkout_conversion");
+    return "checkout_conversion";
+  }
+  return null;
 }
 
 function buildTypedAst(
@@ -91,19 +110,20 @@ export const DEFAULT_DEMO_QUESTION = "Why did checkout conversion drop in German
 
 /**
  * Deterministic, zero-network English natural-language to QueryAST translator.
- * Covers Socarrat & Co. metrics, 10 EU markets, devices, product lines,
- * breakdowns, and period-over-period comparisons.
+ * Returns `{ ok: false }` when no metric, filter, or grouping dimension is recognized.
  */
 export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
   const text = rawInput.trim();
   const matched: string[] = [];
 
-  const metric = detectMetric(text, matched);
+  const explicitMetric = detectExplicitMetric(text, matched);
   const filters: FilterPredicate[] = [];
   const groupBy: GroupByDimension[] = [];
 
   // Markets
-  const markets = MARKET_PATTERNS.filter((m) => m.re.test(text)).map((m) => m.code);
+  const markets = MARKET_PATTERNS.filter((m) => m.nameRe.test(text) || m.codeRe.test(text)).map(
+    (m) => m.code,
+  );
   if (markets.length === 1 && markets[0] !== undefined) {
     filters.push({ field: "market", op: "eq", value: markets[0] });
     matched.push(`market:${markets[0]}`);
@@ -166,9 +186,23 @@ export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
     }
   }
 
+  if (explicitMetric === null && filters.length === 0 && groupBy.length === 0) {
+    return {
+      ok: false,
+      input: text,
+      reason:
+        "Could not recognize a metric, market, device, product line, or breakdown. Try asking about checkout conversion, revenue, orders, or an EU market (e.g. Germany, DE, Spain).",
+    };
+  }
+
+  const metric = explicitMetric ?? "checkout_conversion";
+  if (explicitMetric === null) {
+    matched.push("metric:checkout_conversion(default)");
+  }
+
   // Period comparison intent
   const wantsComparison =
-    /\b(drop|dropped|fell|fall|decline|increase|rose|change|compare|vs|versus|why|previous|prior|trend|period)\b/i.test(
+    /\b(drop|dropped|fell|fall|decline|worse|better|increase|rose|change|compare|vs|versus|why|previous|prior|trend|period)\b/i.test(
       text,
     );
 
@@ -198,6 +232,7 @@ export function parseNaturalLanguageToAst(rawInput: string): NLParseResult {
     scopeParts.length > 0 ? ` for ${scopeParts.join(" & ")}` : " across all EU markets";
 
   return {
+    ok: true,
     ast,
     matchedTokens: matched,
     summary: `${ast.metric.replaceAll("_", " ")}${scopeText}${groupText}${compareText}`,

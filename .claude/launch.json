@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-preview",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@receipts/web",
+        "preview",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4173"
+      ],
+      "port": 4173
+    }
+  ]
+}

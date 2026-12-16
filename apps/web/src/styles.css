@@ -757,6 +757,55 @@ select {
   line-height: 1.35;
 }
 
+.kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--rc-border-perforation);
+  border-radius: 3px;
+  background: var(--rc-bg-canvas);
+  font-family: var(--rc-font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.pinned-board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pinned-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+@keyframes receipt-tear-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+.pinned-item {
+  animation: receipt-tear-in var(--rc-motion-tear-pin) var(--rc-ease-standard);
+}
+
+.receipt-paper--pinned {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pinned-item {
+    animation: none;
+  }
+}
+
 @media (max-width: 980px) {
   .nl-presets {
     display: none;

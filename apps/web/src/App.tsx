@@ -18,11 +18,20 @@ import {
   type VerificationResult,
   verifyClaim,
 } from "@receipts/engine";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { InspectorPanel } from "./components/InspectorPanel.js";
+import { PinnedBoard } from "./components/PinnedBoard.js";
 import { QuerySentence } from "./components/QuerySentence.js";
 import { ResultsView } from "./components/ResultsView.js";
 import { getBrowserDuckDbSession } from "./duckdb.js";
+import { formatMetricValue, toFiniteNumber } from "./format.js";
+import {
+  addPinnedReceipt,
+  loadPinnedReceipts,
+  type PinnedReceiptItem,
+  removePinnedReceipt,
+  savePinnedReceipts,
+} from "./pinned.js";
 
 const PRESET_QUESTIONS = [
   DEFAULT_DEMO_QUESTION,
@@ -70,6 +79,9 @@ export function App() {
   const [issues, setIssues] = useState<VerificationIssue[]>([]);
   const [activeClaim, setActiveClaim] = useState<StructuredClaim | null>(null);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
+  const [pinnedReceipts, setPinnedReceipts] = useState<PinnedReceiptItem[]>(() =>
+    loadPinnedReceipts(),
+  );
   const [queryLoading, setQueryLoading] = useState<boolean>(true);
 
   const promptInputRef = useRef<HTMLInputElement>(null);
@@ -86,22 +98,57 @@ export function App() {
     window.history.replaceState(null, "", nextUrl);
   }, [ast, surface, question]);
 
-  // Keyboard shortcut `/` to focus NL prompt
+  // Persist pinned receipts to localStorage
+  useEffect(() => {
+    savePinnedReceipts(pinnedReceipts);
+  }, [pinnedReceipts]);
+
+  const handlePinCurrentReceipt = useCallback(() => {
+    if (!activeClaim || !verification || !result) return;
+    const firstRow = result.rows[0];
+    const currentHeadline =
+      ast.comparisonWindow && firstRow
+        ? formatMetricValue(toFiniteNumber(firstRow["current_value"]), ast.metric)
+        : undefined;
+
+    const item: PinnedReceiptItem = {
+      pinId: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      pinnedAt: new Date().toISOString(),
+      claim: activeClaim,
+      verification,
+      ...(currentHeadline ? { currentHeadline } : {}),
+    };
+    setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
+  }, [activeClaim, verification, result, ast]);
+
+  function handleRemovePinned(pinId: string) {
+    setPinnedReceipts((prev) => removePinnedReceipt(prev, pinId));
+  }
+
+  // Keyboard shortcuts: `/` to focus NL prompt, `P` to tear & pin active receipt
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (
-        e.key === "/" &&
-        document.activeElement?.tagName !== "INPUT" &&
-        document.activeElement?.tagName !== "SELECT" &&
-        document.activeElement?.tagName !== "TEXTAREA"
-      ) {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? document.activeElement?.tagName ?? "";
+      const isEditing =
+        tag === "INPUT" ||
+        tag === "SELECT" ||
+        tag === "TEXTAREA" ||
+        Boolean(target?.isContentEditable);
+
+      if (isEditing || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === "/") {
         e.preventDefault();
         promptInputRef.current?.focus();
+      } else if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        handlePinCurrentReceipt();
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [handlePinCurrentReceipt]);
 
   // Boot local DuckDB-WASM once
   useEffect(() => {
@@ -325,8 +372,21 @@ export function App() {
               loading={queryLoading}
               error={engineError}
               onBreakDownBy={handleBreakDownBy}
+              receiptActionSlot={
+                <button
+                  type="button"
+                  className="btn"
+                  data-testid="tear-pin-btn"
+                  onClick={handlePinCurrentReceipt}
+                  title="Tear off and pin to evidence board (shortcut: P)"
+                >
+                  Tear &amp; pin <kbd className="kbd">P</kbd>
+                </button>
+              }
             />
           )}
+
+          <PinnedBoard items={pinnedReceipts} onRemove={handleRemovePinned} />
         </div>
 
         {inspectorOpen && (

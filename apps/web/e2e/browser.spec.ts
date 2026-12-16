@@ -115,4 +115,35 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await expect(page.getByTestId("nl-unrecognized")).toBeVisible();
     await expect(page.getByTestId("primary-kpi")).toHaveCount(0);
   });
+
+  test("Tear & Pin via P shortcut persists across reload and removes cleanly", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId("receipt-stamp")).toContainText("VERIFIED WITH CAVEATS");
+
+    // Pressing P inside an input must NOT pin
+    const nlInput = page.getByLabel("Ask a question about Socarrat & Co. checkout data");
+    await nlInput.focus();
+    await page.keyboard.press("p");
+    await expect(page.getByTestId("pinned-receipt")).toHaveCount(0);
+
+    // Blur input and press P -> pins active receipt
+    await nlInput.blur();
+    await page.keyboard.press("p");
+    await expect(page.getByTestId("pinned-receipt")).toHaveCount(1);
+
+    // Reload preserves pinned receipt from localStorage
+    await page.reload();
+    await expect(page.getByTestId("pinned-receipt")).toHaveCount(1);
+
+    // Clicking Remove deletes it
+    await page
+      .getByTestId("pinned-receipt")
+      .first()
+      .getByRole("button", { name: /Remove/ })
+      .click();
+    await expect(page.getByTestId("pinned-receipt")).toHaveCount(0);
+  });
 });

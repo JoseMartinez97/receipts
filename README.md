@@ -105,6 +105,20 @@ pnpm test:e2e
 pnpm bench
 ```
 
+## Hosting & WASM bundle size
+
+`apps/web` bundles DuckDB-WASM locally (`duckdb-eh.wasm` is **34.2 MB** / ~7.6 MB gzip; `duckdb-mvp.wasm` is **39.4 MB** / ~8.7 MB gzip) so the browser makes zero third-party CDN calls.
+
+- **Cloudflare Pages:** enforces a hard **25 MiB per-file limit** (cannot be raised on any plan). Neither `.wasm` file fits as a static Pages asset.
+- **Vercel:** standard Git/Vite builds do not have a 25 MiB per-file cap (Hobby allows up to 100 MB static uploads; Pro 1 GB). Both `.wasm` files can be served directly from the app's origin.
+
+**Decision:** deploy the live demo on **Vercel** (standard Git build) so DuckDB-WASM stays same-origin with zero external dependencies.
+
+**Future options (not implemented yet):**
+
+- Drop `duckdb-mvp.wasm` and serve only `duckdb-eh.wasm` (halving build output from ~74 MB to ~35 MB; Wasm Exception Handling is supported in current Chrome, Firefox, and Safari).
+- If moving to Cloudflare Pages, serve the `.wasm` files from a **Cloudflare R2** bucket under a custom subdomain (zero egress fees) to stay under the 25 MiB Pages asset limit.
+
 ## Roadmap
 
 - [x] **1 · Engine** — monorepo, tokens, seeded dataset, typed AST and SQL compiler, DuckDB-WASM runner, three-layer verifier, tests, CI.

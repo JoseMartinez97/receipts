@@ -42,6 +42,11 @@ export {
   generateSocarratDataset,
 } from "./dataset/socarrat.js";
 export {
+  buildLiarTraps,
+  type LiarTrapFixture,
+  type LiarTrapId,
+} from "./liar/traps.js";
+export {
   DEFAULT_DEMO_QUESTION,
   type NLParseResult,
   parseNaturalLanguageToAst,

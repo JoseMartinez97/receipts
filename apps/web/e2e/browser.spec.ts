@@ -146,4 +146,41 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
       .click();
     await expect(page.getByTestId("pinned-receipt")).toHaveCount(0);
   });
+
+  test("Liar Mode cycles through all 4 analytical traps with expected stamps and reveal", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+
+    await page.getByTestId("liar-mode-toggle").click();
+    await expect(page.getByTestId("liar-panel")).toBeVisible();
+
+    // Trap 1: avg_of_ratios -> REJECTED
+    await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 1/4");
+    await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
+    await expect(page.getByText("AVG_OF_RATIOS").first()).toBeVisible();
+    await page.getByTestId("reveal-trick-btn").click();
+    await expect(page.getByTestId("liar-explanation")).toBeVisible();
+
+    // Trap 2: Simpson's paradox -> VERIFIED WITH CAVEATS
+    await page.getByTestId("next-lie-btn").click();
+    await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 2/4");
+    await expect(page.getByTestId("receipt-stamp")).toContainText("VERIFIED WITH CAVEATS");
+    await expect(page.getByText("SIMPSON_PARADOX").first()).toBeVisible();
+
+    // Trap 3: Incomparable windows -> REJECTED
+    await page.getByTestId("next-lie-btn").click();
+    await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 3/4");
+    await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
+    await expect(page.getByText("INCOMPARABLE_WINDOWS").first()).toBeVisible();
+
+    // Trap 4: Ungrounded prose number -> REJECTED
+    await page.getByTestId("next-lie-btn").click();
+    await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 4/4");
+    await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
+    await expect(page.getByText("UNGROUNDED_PROSE_NUMBER").first()).toBeVisible();
+  });
 });

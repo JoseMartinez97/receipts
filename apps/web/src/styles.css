@@ -163,6 +163,60 @@ select {
   background: var(--rc-ink-primary);
 }
 
+.btn--liar-active {
+  background: var(--rc-status-rejected-bg);
+  border-color: var(--rc-status-rejected-ink);
+  color: var(--rc-status-rejected-ink);
+  font-weight: 700;
+}
+
+.liar-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.liar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.liar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.liar-quote {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--rc-bg-canvas);
+  border-left: 3px solid var(--rc-ink-primary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.liar-quote-prefix {
+  font-family: var(--rc-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--rc-ink-muted);
+  margin-right: 6px;
+}
+
+.liar-explanation {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--rc-radius-sm);
+  background: var(--rc-status-warning-bg);
+  border: 1px solid var(--rc-status-warning-border);
+  color: var(--rc-status-warning-ink);
+  font-size: 13px;
+}
+
 /* Main workspace */
 .workspace {
   width: 100%;
@@ -188,6 +242,17 @@ select {
   .topbar {
     padding: 6px 12px;
     gap: 6px;
+  }
+
+  .topbar-controls {
+    gap: 5px;
+  }
+
+  .topbar .btn,
+  .topbar .engine-pill,
+  .topbar .segmented button {
+    font-size: 11px;
+    padding: 3px 7px;
   }
 
   .brand-shop {

@@ -1,11 +1,13 @@
 import {
   type BrowserDuckDbSession,
   buildClaimFromResult,
+  buildLiarTraps,
   compileSourceRowsSql,
   DEFAULT_DEMO_QUESTION,
   deserializeQueryStateFromParams,
   type GroupByDimension,
   type InitResponsePayload,
+  type LiarTrapFixture,
   lintAstMethodology,
   parseNaturalLanguageToAst,
   type QueryAST,
@@ -20,6 +22,7 @@ import {
 } from "@receipts/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { InspectorPanel } from "./components/InspectorPanel.js";
+import { LiarModePanel } from "./components/LiarModePanel.js";
 import { PinnedBoard } from "./components/PinnedBoard.js";
 import { QuerySentence } from "./components/QuerySentence.js";
 import { ResultsView } from "./components/ResultsView.js";
@@ -82,6 +85,11 @@ export function App() {
   const [pinnedReceipts, setPinnedReceipts] = useState<PinnedReceiptItem[]>(() =>
     loadPinnedReceipts(),
   );
+  const [liarMode, setLiarMode] = useState<boolean>(false);
+  const [liarTraps, setLiarTraps] = useState<LiarTrapFixture[]>([]);
+  const [liarIndex, setLiarIndex] = useState<number>(0);
+  const [liarVerification, setLiarVerification] = useState<VerificationResult | null>(null);
+  const [liarRevealed, setLiarRevealed] = useState<boolean>(false);
   const [queryLoading, setQueryLoading] = useState<boolean>(true);
 
   const promptInputRef = useRef<HTMLInputElement>(null);
@@ -103,7 +111,52 @@ export function App() {
     savePinnedReceipts(pinnedReceipts);
   }, [pinnedReceipts]);
 
+  const activeLiarTrap = liarTraps[liarIndex] ?? null;
+
+  // Build deterministic Liar Mode traps when entering Liar Mode
+  useEffect(() => {
+    if (!liarMode || !session || liarTraps.length > 0) return;
+    let cancelled = false;
+    void buildLiarTraps(session).then((traps) => {
+      if (!cancelled) setLiarTraps(traps);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [liarMode, session, liarTraps.length]);
+
+  // Verify the active Liar Mode trap and sync Inspector rows
+  useEffect(() => {
+    if (!liarMode || !session || !activeLiarTrap) return;
+    let cancelled = false;
+    void Promise.all([
+      verifyClaim(activeLiarTrap.claim, session),
+      session.querySql(compileSourceRowsSql(activeLiarTrap.claim.ast, 25)),
+    ]).then(([verif, sample]) => {
+      if (cancelled) return;
+      setLiarVerification(verif);
+      setSourceRows(sample.rows);
+      setSourceRowsDurationMs(sample.durationMs);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [liarMode, session, activeLiarTrap]);
+
   const handlePinCurrentReceipt = useCallback(() => {
+    if (liarMode) {
+      if (!activeLiarTrap || !liarVerification) return;
+      const item: PinnedReceiptItem = {
+        pinId: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        pinnedAt: new Date().toISOString(),
+        claim: activeLiarTrap.claim,
+        verification: liarVerification,
+        cashierLabel: "Liar Analyst",
+      };
+      setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
+      return;
+    }
+
     if (!activeClaim || !verification || !result) return;
     const firstRow = result.rows[0];
     const currentHeadline =
@@ -119,7 +172,7 @@ export function App() {
       ...(currentHeadline ? { currentHeadline } : {}),
     };
     setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
-  }, [activeClaim, verification, result, ast]);
+  }, [liarMode, activeLiarTrap, liarVerification, activeClaim, verification, result, ast]);
 
   function handleRemovePinned(pinId: string) {
     setPinnedReceipts((prev) => removePinnedReceipt(prev, pinId));
@@ -291,6 +344,19 @@ export function App() {
 
           <button
             type="button"
+            className={`btn ${liarMode ? "btn--liar-active" : ""}`}
+            aria-pressed={liarMode}
+            data-testid="liar-mode-toggle"
+            onClick={() => {
+              setLiarMode((v) => !v);
+              setLiarRevealed(false);
+            }}
+          >
+            Liar Mode {liarMode ? "ON" : "OFF"}
+          </button>
+
+          <button
+            type="button"
             className="btn"
             aria-pressed={inspectorOpen}
             onClick={() => setInspectorOpen((v) => !v)}
@@ -310,80 +376,98 @@ export function App() {
 
       <main className={`workspace ${inspectorOpen ? "workspace--with-inspector" : ""}`}>
         <div className="main-column">
-          <section className="card" aria-label="Natural language query">
-            <p className="card-label">Ask Socarrat &amp; Co. (Deterministic NL → AST · press /)</p>
-            <form className="nl-form" onSubmit={handleAskSubmit}>
-              <input
-                ref={promptInputRef}
-                type="text"
-                className="nl-input"
-                aria-label="Ask a question about Socarrat & Co. checkout data"
-                placeholder="e.g. Why did checkout conversion drop in Germany?"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-              />
-              <button type="submit" className="btn btn--primary">
-                Run query
-              </button>
-            </form>
-            <div className="nl-presets">
-              {PRESET_QUESTIONS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className="chip"
-                  onClick={() => handlePresetClick(preset)}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-            {nlNotice && (
-              <div
-                className="banner banner--warning"
-                role="status"
-                data-testid="nl-unrecognized"
-                style={{ marginTop: 12 }}
-              >
-                <div>
-                  <p className="banner-title">QUERY NOT UNDERSTOOD</p>
-                  <p className="banner-body">{nlNotice}</p>
-                </div>
-              </div>
-            )}
-          </section>
-
-          <QuerySentence
-            ast={ast}
-            onChange={(next) => {
-              setNlNotice(null);
-              setQuestion("");
-              setAst(next);
-            }}
-          />
-
-          {!nlNotice && (
-            <ResultsView
-              ast={ast}
-              result={result}
-              claim={activeClaim}
-              verification={verification}
-              issues={issues}
-              loading={queryLoading}
-              error={engineError}
-              onBreakDownBy={handleBreakDownBy}
-              receiptActionSlot={
-                <button
-                  type="button"
-                  className="btn"
-                  data-testid="tear-pin-btn"
-                  onClick={handlePinCurrentReceipt}
-                  title="Tear off and pin to evidence board (shortcut: P)"
-                >
-                  Tear &amp; pin <kbd className="kbd">P</kbd>
-                </button>
-              }
+          {liarMode ? (
+            <LiarModePanel
+              trap={activeLiarTrap}
+              verification={liarVerification}
+              revealed={liarRevealed}
+              onReveal={() => setLiarRevealed(true)}
+              onNext={() => {
+                setLiarRevealed(false);
+                setLiarIndex((i) => (liarTraps.length > 0 ? (i + 1) % liarTraps.length : 0));
+              }}
+              onPin={handlePinCurrentReceipt}
             />
+          ) : (
+            <>
+              <section className="card" aria-label="Natural language query">
+                <p className="card-label">
+                  Ask Socarrat &amp; Co. (Deterministic NL → AST · press /)
+                </p>
+                <form className="nl-form" onSubmit={handleAskSubmit}>
+                  <input
+                    ref={promptInputRef}
+                    type="text"
+                    className="nl-input"
+                    aria-label="Ask a question about Socarrat & Co. checkout data"
+                    placeholder="e.g. Why did checkout conversion drop in Germany?"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn--primary">
+                    Run query
+                  </button>
+                </form>
+                <div className="nl-presets">
+                  {PRESET_QUESTIONS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className="chip"
+                      onClick={() => handlePresetClick(preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                {nlNotice && (
+                  <div
+                    className="banner banner--warning"
+                    role="status"
+                    data-testid="nl-unrecognized"
+                    style={{ marginTop: 12 }}
+                  >
+                    <div>
+                      <p className="banner-title">QUERY NOT UNDERSTOOD</p>
+                      <p className="banner-body">{nlNotice}</p>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <QuerySentence
+                ast={ast}
+                onChange={(next) => {
+                  setNlNotice(null);
+                  setQuestion("");
+                  setAst(next);
+                }}
+              />
+
+              {!nlNotice && (
+                <ResultsView
+                  ast={ast}
+                  result={result}
+                  claim={activeClaim}
+                  verification={verification}
+                  issues={issues}
+                  loading={queryLoading}
+                  error={engineError}
+                  onBreakDownBy={handleBreakDownBy}
+                  receiptActionSlot={
+                    <button
+                      type="button"
+                      className="btn"
+                      data-testid="tear-pin-btn"
+                      onClick={handlePinCurrentReceipt}
+                      title="Tear off and pin to evidence board (shortcut: P)"
+                    >
+                      Tear &amp; pin <kbd className="kbd">P</kbd>
+                    </button>
+                  }
+                />
+              )}
+            </>
           )}
 
           <PinnedBoard items={pinnedReceipts} onRemove={handleRemovePinned} />
@@ -391,8 +475,17 @@ export function App() {
 
         {inspectorOpen && (
           <InspectorPanel
-            ast={ast}
-            result={result}
+            ast={liarMode && activeLiarTrap ? activeLiarTrap.claim.ast : ast}
+            result={
+              liarMode && liarVerification
+                ? {
+                    rows: [],
+                    sql: liarVerification.sql,
+                    durationMs: 0,
+                    rowCount: 0,
+                  }
+                : result
+            }
             sourceRows={sourceRows}
             sourceRowsDurationMs={sourceRowsDurationMs}
           />

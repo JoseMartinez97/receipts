@@ -90,6 +90,7 @@ export function App() {
   const [liarTraps, setLiarTraps] = useState<LiarTrapFixture[]>([]);
   const [liarIndex, setLiarIndex] = useState<number>(0);
   const [liarVerification, setLiarVerification] = useState<VerificationResult | null>(null);
+  const [liarResult, setLiarResult] = useState<QueryExecutionResult | null>(null);
   const [liarRevealed, setLiarRevealed] = useState<boolean>(false);
   const [queryLoading, setQueryLoading] = useState<boolean>(true);
 
@@ -132,10 +133,12 @@ export function App() {
     let cancelled = false;
     void Promise.all([
       verifyClaim(activeLiarTrap.claim, session),
+      session.queryAst(activeLiarTrap.claim.ast),
       session.querySql(compileSourceRowsSql(activeLiarTrap.claim.ast, 25)),
-    ]).then(([verif, sample]) => {
+    ]).then(([verif, trapResult, sample]) => {
       if (cancelled) return;
       setLiarVerification(verif);
+      setLiarResult(trapResult);
       setSourceRows(sample.rows);
       setSourceRowsDurationMs(sample.durationMs);
     });
@@ -495,16 +498,7 @@ export function App() {
         {inspectorOpen && (
           <InspectorPanel
             ast={liarMode && activeLiarTrap ? activeLiarTrap.claim.ast : ast}
-            result={
-              liarMode && liarVerification
-                ? {
-                    rows: [],
-                    sql: liarVerification.sql,
-                    durationMs: 0,
-                    rowCount: 0,
-                  }
-                : result
-            }
+            result={liarMode ? liarResult : result}
             sourceRows={sourceRows}
             sourceRowsDurationMs={sourceRowsDurationMs}
           />

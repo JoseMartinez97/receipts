@@ -1,0 +1,41 @@
+{
+  "downloadedAtUtc": "2026-12-17T08:52:23.931Z",
+  "source": "OpenF1 (https://api.openf1.org/v1)",
+  "license": "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)",
+  "seasons": [2023, 2024, 2025],
+  "gpSessionsFetched": 70,
+  "sprintSessionsFetched": 18,
+  "cancelledSessionsSkipped": 1,
+  "lapCleaning": {
+    "rawLapsTotal": 77373,
+    "removedMissingDuration": 258,
+    "removedLap1": 1312,
+    "removedPitOutLaps": 2902,
+    "removedPitInLaps": 2284,
+    "removedNeutralizedLaps": 4133,
+    "cleanLapsTotal": 66484,
+    "independentCounts": {
+      "missingDuration": 258,
+      "lap1": 1394,
+      "pitOutLaps": 2953,
+      "pitInLaps": 2908,
+      "neutralizedLaps": 5864
+    }
+  },
+  "tableRows": {
+    "races.csv.gz": 88,
+    "drivers.csv.gz": 1756,
+    "results.csv.gz": 1756,
+    "stints.csv.gz": 3977,
+    "pit_stops.csv.gz": 2339,
+    "laps.csv.gz": 66484
+  },
+  "tableSizesBytes": {
+    "races.csv.gz": 2291,
+    "drivers.csv.gz": 6981,
+    "results.csv.gz": 22446,
+    "stints.csv.gz": 26248,
+    "pit_stops.csv.gz": 22334,
+    "laps.csv.gz": 1153865
+  }
+}

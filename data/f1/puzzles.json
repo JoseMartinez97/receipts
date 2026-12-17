@@ -1,0 +1,1991 @@
+{
+  "generatedAtUtc": "2026-12-17T08:56:00.225Z",
+  "source": "OpenF1 (2023-2025 cleaned snapshot, CC BY-NC-SA 4.0)",
+  "thresholds": {
+    "simpsonTeammates": "min >= 3 clean laps per compound group, >= 0.03s segment advantage on every shared compound, >= 0.03s slower overall",
+    "simpsonConstructors": "min >= 8 clean laps per compound group, >= 0.05s segment advantage on all shared compounds, >= 0.05s slower overall",
+    "avgOfMeansPace": ">= 5 races, |unweighted_race_mean - weighted_lap_mean| >= 0.15s (top 20 stored in puzzles)",
+    "avgOfMeansPitLane": ">= 5 races, lane_duration_s BETWEEN 15 AND 45, |unweighted_race_mean - weighted_stop_mean| >= 0.10s (top 12 stored)",
+    "incomparableWindowsPoints": "2024 full season (24 rounds, >= 40 pts) vs 2025 R1-R12 (12 rounds)",
+    "incomparableWindowsStints": "dry stints in same GP with <= 10 clean laps vs >= 25 clean laps, >= 1.5s gap (top 15 stored)"
+  },
+  "counts": {
+    "simpsonTeammateRace": 9,
+    "simpsonConstructorRace": 5,
+    "simpsonCrossTeamDriverRace": 49,
+    "avgOfMeansDriverPace": 64,
+    "avgOfMeansTeamPace": 30,
+    "avgOfMeansTeamPitLane": 24,
+    "incomparableMidSeasonVsFull": 10,
+    "incomparableStints": 39,
+    "ungroundedBaseFacts": 10,
+    "puzzlesStoredInFile": 81
+  },
+  "puzzles": [
+    {
+      "id": "simpson-tm-2023-r13-law-tsu",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2023,
+      "race": "2023 Dutch Grand Prix (Zandvoort)",
+      "drivers": ["LAW", "TSU"],
+      "team": "AlphaTauri",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9149 AND driver_code IN ('LAW', 'TSU') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9149,
+        "round": 13,
+        "driverA": "LAW",
+        "driverB": "TSU",
+        "driverAOverallAvgS": 80.266,
+        "driverBOverallAvgS": 80.14,
+        "driverATotalLaps": 55,
+        "driverBTotalLaps": 57,
+        "overallSlowerS": 0.126,
+        "minSegmentAdvantageS": 0.533,
+        "segments": [
+          {
+            "compound": "INTERMEDIATE",
+            "driverALaps": 16,
+            "driverAAvgS": 88.16,
+            "driverBLaps": 15,
+            "driverBAvgS": 88.694,
+            "advantageS": 0.534
+          },
+          {
+            "compound": "SOFT",
+            "driverALaps": 15,
+            "driverAAvgS": 75.994,
+            "driverBLaps": 42,
+            "driverBAvgS": 77.085,
+            "advantageS": 1.091
+          }
+        ]
+      },
+      "liarProse": "In the 2023 Dutch Grand Prix, Yuki Tsunoda was genuinely faster on track than AlphaTauri teammate Liam Lawson, averaging 80.140s vs 80.266s (0.126s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Liam Lawson was faster than Yuki Tsunoda on EVERY shared compound by at least 0.533s (INTERMEDIATE: LAW 88.160s (16 laps) vs TSU 88.694s (15 laps); SOFT: LAW 75.994s (15 laps) vs TSU 77.085s (42 laps)), yet trailed by 0.126s in the overall average (80.266s vs 80.140s) only because LAW logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2023-r13-gas-oco",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2023,
+      "race": "2023 Dutch Grand Prix (Zandvoort)",
+      "drivers": ["GAS", "OCO"],
+      "team": "Alpine",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9149 AND driver_code IN ('GAS', 'OCO') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9149,
+        "round": 13,
+        "driverA": "GAS",
+        "driverB": "OCO",
+        "driverAOverallAvgS": 79.229,
+        "driverBOverallAvgS": 79.054,
+        "driverATotalLaps": 55,
+        "driverBTotalLaps": 54,
+        "overallSlowerS": 0.175,
+        "minSegmentAdvantageS": 0.306,
+        "segments": [
+          {
+            "compound": "INTERMEDIATE",
+            "driverALaps": 16,
+            "driverAAvgS": 87.542,
+            "driverBLaps": 13,
+            "driverBAvgS": 87.849,
+            "advantageS": 0.307
+          },
+          {
+            "compound": "SOFT",
+            "driverALaps": 39,
+            "driverAAvgS": 75.819,
+            "driverBLaps": 41,
+            "driverBAvgS": 76.266,
+            "advantageS": 0.447
+          }
+        ]
+      },
+      "liarProse": "In the 2023 Dutch Grand Prix, Esteban Ocon was genuinely faster on track than Alpine teammate Pierre Gasly, averaging 79.054s vs 79.229s (0.175s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Pierre Gasly was faster than Esteban Ocon on EVERY shared compound by at least 0.306s (INTERMEDIATE: GAS 87.542s (16 laps) vs OCO 87.849s (13 laps); SOFT: GAS 75.819s (39 laps) vs OCO 76.266s (41 laps)), yet trailed by 0.175s in the overall average (79.229s vs 79.054s) only because GAS logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2025-r23-bea-oco",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2025,
+      "race": "2025 Qatar Grand Prix (Lusail)",
+      "drivers": ["BEA", "OCO"],
+      "team": "Haas F1 Team",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9850 AND driver_code IN ('BEA', 'OCO') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9850,
+        "round": 23,
+        "driverA": "BEA",
+        "driverB": "OCO",
+        "driverAOverallAvgS": 87.269,
+        "driverBOverallAvgS": 87.074,
+        "driverATotalLaps": 32,
+        "driverBTotalLaps": 49,
+        "overallSlowerS": 0.196,
+        "minSegmentAdvantageS": 0.301,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 6,
+            "driverAAvgS": 85.402,
+            "driverBLaps": 21,
+            "driverBAvgS": 85.836,
+            "advantageS": 0.434
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 26,
+            "driverAAvgS": 87.7,
+            "driverBLaps": 28,
+            "driverBAvgS": 88.002,
+            "advantageS": 0.302
+          }
+        ]
+      },
+      "liarProse": "In the 2025 Qatar Grand Prix, Esteban Ocon was genuinely faster on track than Haas F1 Team teammate Oliver Bearman, averaging 87.074s vs 87.269s (0.196s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Oliver Bearman was faster than Esteban Ocon on EVERY shared compound by at least 0.301s (HARD: BEA 85.402s (6 laps) vs OCO 85.836s (21 laps); MEDIUM: BEA 87.700s (26 laps) vs OCO 88.002s (28 laps)), yet trailed by 0.196s in the overall average (87.269s vs 87.074s) only because BEA logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2024-r12-str-alo",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2024,
+      "race": "2024 British Grand Prix (Silverstone)",
+      "drivers": ["STR", "ALO"],
+      "team": "Aston Martin",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9558 AND driver_code IN ('STR', 'ALO') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9558,
+        "round": 12,
+        "driverA": "STR",
+        "driverB": "ALO",
+        "driverAOverallAvgS": 95.071,
+        "driverBOverallAvgS": 94.879,
+        "driverATotalLaps": 47,
+        "driverBTotalLaps": 47,
+        "overallSlowerS": 0.192,
+        "minSegmentAdvantageS": 0.187,
+        "segments": [
+          {
+            "compound": "INTERMEDIATE",
+            "driverALaps": 11,
+            "driverAAvgS": 102.955,
+            "driverBLaps": 9,
+            "driverBAvgS": 103.143,
+            "advantageS": 0.188
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 36,
+            "driverAAvgS": 92.662,
+            "driverBLaps": 38,
+            "driverBAvgS": 92.922,
+            "advantageS": 0.26
+          }
+        ]
+      },
+      "liarProse": "In the 2024 British Grand Prix, Fernando Alonso was genuinely faster on track than Aston Martin teammate Lance Stroll, averaging 94.879s vs 95.071s (0.192s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Lance Stroll was faster than Fernando Alonso on EVERY shared compound by at least 0.187s (INTERMEDIATE: STR 102.955s (11 laps) vs ALO 103.143s (9 laps); MEDIUM: STR 92.662s (36 laps) vs ALO 92.922s (38 laps)), yet trailed by 0.192s in the overall average (95.071s vs 94.879s) only because STR logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2023-r9-str-alo",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2023,
+      "race": "2023 Austrian Grand Prix (Spielberg)",
+      "drivers": ["STR", "ALO"],
+      "team": "Aston Martin",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9118 AND driver_code IN ('STR', 'ALO') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9118,
+        "round": 9,
+        "driverA": "STR",
+        "driverB": "ALO",
+        "driverAOverallAvgS": 70.199,
+        "driverBOverallAvgS": 70.163,
+        "driverATotalLaps": 61,
+        "driverBTotalLaps": 63,
+        "overallSlowerS": 0.037,
+        "minSegmentAdvantageS": 0.175,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 35,
+            "driverAAvgS": 70.49,
+            "driverBLaps": 10,
+            "driverBAvgS": 71.111,
+            "advantageS": 0.621
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 26,
+            "driverAAvgS": 69.808,
+            "driverBLaps": 53,
+            "driverBAvgS": 69.984,
+            "advantageS": 0.176
+          }
+        ]
+      },
+      "liarProse": "In the 2023 Austrian Grand Prix, Fernando Alonso was genuinely faster on track than Aston Martin teammate Lance Stroll, averaging 70.163s vs 70.199s (0.037s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Lance Stroll was faster than Fernando Alonso on EVERY shared compound by at least 0.175s (HARD: STR 70.490s (35 laps) vs ALO 71.111s (10 laps); MEDIUM: STR 69.808s (26 laps) vs ALO 69.984s (53 laps)), yet trailed by 0.037s in the overall average (70.199s vs 70.163s) only because STR logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2023-r6-ham-rus",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2023,
+      "race": "2023 Monaco Grand Prix (Monte Carlo)",
+      "drivers": ["HAM", "RUS"],
+      "team": "Mercedes",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9094 AND driver_code IN ('HAM', 'RUS') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9094,
+        "round": 6,
+        "driverA": "HAM",
+        "driverB": "RUS",
+        "driverAOverallAvgS": 83.451,
+        "driverBOverallAvgS": 83.391,
+        "driverATotalLaps": 71,
+        "driverBTotalLaps": 74,
+        "overallSlowerS": 0.06,
+        "minSegmentAdvantageS": 0.15,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 20,
+            "driverAAvgS": 77.589,
+            "driverBLaps": 51,
+            "driverBAvgS": 78.183,
+            "advantageS": 0.594
+          },
+          {
+            "compound": "INTERMEDIATE",
+            "driverALaps": 23,
+            "driverAAvgS": 94.789,
+            "driverBLaps": 23,
+            "driverBAvgS": 94.938,
+            "advantageS": 0.149
+          }
+        ]
+      },
+      "liarProse": "In the 2023 Monaco Grand Prix, George Russell was genuinely faster on track than Mercedes teammate Lewis Hamilton, averaging 83.391s vs 83.451s (0.060s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Lewis Hamilton was faster than George Russell on EVERY shared compound by at least 0.150s (HARD: HAM 77.589s (20 laps) vs RUS 78.183s (51 laps); INTERMEDIATE: HAM 94.789s (23 laps) vs RUS 94.938s (23 laps)), yet trailed by 0.060s in the overall average (83.451s vs 83.391s) only because HAM logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2024-r6-sai-lec",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2024,
+      "race": "2024 Miami Grand Prix (Miami)",
+      "drivers": ["SAI", "LEC"],
+      "team": "Ferrari",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9507 AND driver_code IN ('SAI', 'LEC') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9507,
+        "round": 6,
+        "driverA": "SAI",
+        "driverB": "LEC",
+        "driverAOverallAvgS": 92.324,
+        "driverBOverallAvgS": 92.245,
+        "driverATotalLaps": 49,
+        "driverBTotalLaps": 48,
+        "overallSlowerS": 0.079,
+        "minSegmentAdvantageS": 0.111,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 25,
+            "driverAAvgS": 91.611,
+            "driverBLaps": 31,
+            "driverBAvgS": 91.722,
+            "advantageS": 0.111
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 24,
+            "driverAAvgS": 93.066,
+            "driverBLaps": 17,
+            "driverBAvgS": 93.198,
+            "advantageS": 0.132
+          }
+        ]
+      },
+      "liarProse": "In the 2024 Miami Grand Prix, Charles Leclerc was genuinely faster on track than Ferrari teammate Carlos Sainz, averaging 92.245s vs 92.324s (0.079s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Carlos Sainz was faster than Charles Leclerc on EVERY shared compound by at least 0.111s (HARD: SAI 91.611s (25 laps) vs LEC 91.722s (31 laps); MEDIUM: SAI 93.066s (24 laps) vs LEC 93.198s (17 laps)), yet trailed by 0.079s in the overall average (92.324s vs 92.245s) only because SAI logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2025-r17-str-alo",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2025,
+      "race": "2025 Azerbaijan Grand Prix (Baku)",
+      "drivers": ["STR", "ALO"],
+      "team": "Aston Martin",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9904 AND driver_code IN ('STR', 'ALO') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9904,
+        "round": 17,
+        "driverA": "STR",
+        "driverB": "ALO",
+        "driverAOverallAvgS": 107.076,
+        "driverBOverallAvgS": 106.622,
+        "driverATotalLaps": 45,
+        "driverBTotalLaps": 45,
+        "overallSlowerS": 0.453,
+        "minSegmentAdvantageS": 0.096,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 13,
+            "driverAAvgS": 105.756,
+            "driverBLaps": 29,
+            "driverBAvgS": 106.023,
+            "advantageS": 0.267
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 32,
+            "driverAAvgS": 107.612,
+            "driverBLaps": 16,
+            "driverBAvgS": 107.708,
+            "advantageS": 0.096
+          }
+        ]
+      },
+      "liarProse": "In the 2025 Azerbaijan Grand Prix, Fernando Alonso was genuinely faster on track than Aston Martin teammate Lance Stroll, averaging 106.622s vs 107.076s (0.453s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Lance Stroll was faster than Fernando Alonso on EVERY shared compound by at least 0.096s (HARD: STR 105.756s (13 laps) vs ALO 106.023s (29 laps); MEDIUM: STR 107.612s (32 laps) vs ALO 107.708s (16 laps)), yet trailed by 0.453s in the overall average (107.076s vs 106.622s) only because STR logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tm-2023-r7-alo-str",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_teammate_compound",
+      "season": 2023,
+      "race": "2023 Spanish Grand Prix (Catalunya)",
+      "drivers": ["ALO", "STR"],
+      "team": "Aston Martin",
+      "sql": "SELECT driver_code, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9102 AND driver_code IN ('ALO', 'STR') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((driver_code, compound), (driver_code)) ORDER BY driver_code, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9102,
+        "round": 7,
+        "driverA": "ALO",
+        "driverB": "STR",
+        "driverAOverallAvgS": 80.121,
+        "driverBOverallAvgS": 80.078,
+        "driverATotalLaps": 61,
+        "driverBTotalLaps": 61,
+        "overallSlowerS": 0.043,
+        "minSegmentAdvantageS": 0.031,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 21,
+            "driverAAvgS": 78.822,
+            "driverBLaps": 31,
+            "driverBAvgS": 79.347,
+            "advantageS": 0.525
+          },
+          {
+            "compound": "SOFT",
+            "driverALaps": 40,
+            "driverAAvgS": 80.803,
+            "driverBLaps": 30,
+            "driverBAvgS": 80.834,
+            "advantageS": 0.031
+          }
+        ]
+      },
+      "liarProse": "In the 2023 Spanish Grand Prix, Lance Stroll was genuinely faster on track than Aston Martin teammate Fernando Alonso, averaging 80.078s vs 80.121s (0.043s quicker overall).",
+      "truthProse": "Simpson's paradox via tyre stint mix: Fernando Alonso was faster than Lance Stroll on EVERY shared compound by at least 0.031s (HARD: ALO 78.822s (21 laps) vs STR 79.347s (31 laps); SOFT: ALO 80.803s (40 laps) vs STR 80.834s (30 laps)), yet trailed by 0.043s in the overall average (80.121s vs 80.078s) only because ALO logged more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tmc-2024-r14-williams-alpine",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_constructor_compound",
+      "season": 2024,
+      "race": "2024 Belgian Grand Prix (Spa-Francorchamps)",
+      "drivers": ["Williams (both cars)", "Alpine (both cars)"],
+      "team": "Williams vs Alpine",
+      "sql": "SELECT team_name, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9574 AND team_name IN ('Williams', 'Alpine') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((team_name, compound), (team_name)) ORDER BY team_name, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9574,
+        "round": 14,
+        "teamA": "Williams",
+        "teamB": "Alpine",
+        "teamAOverallAvgS": 109.605,
+        "teamBOverallAvgS": 109.272,
+        "teamALaps": 78,
+        "teamBLaps": 78,
+        "overallSlowerS": 0.333,
+        "minSegmentAdvantageS": 0.25,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 39,
+            "driverAAvgS": 108.56,
+            "driverBLaps": 61,
+            "driverBAvgS": 108.81,
+            "advantageS": 0.25
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 39,
+            "driverAAvgS": 110.65,
+            "driverBLaps": 17,
+            "driverBAvgS": 110.931,
+            "advantageS": 0.281
+          }
+        ]
+      },
+      "liarProse": "At the 2024 Belgian Grand Prix, Alpine had clear race pace over Williams, averaging 109.272s vs 109.605s (0.333s faster overall).",
+      "truthProse": "Constructor Simpson's paradox: Williams outperformed Alpine on EVERY compound by at least 0.250s (HARD: Williams 108.560s (39 laps) vs Alpine 108.810s (61 laps); MEDIUM: Williams 110.650s (39 laps) vs Alpine 110.931s (17 laps)), yet looked 0.333s slower overall (109.605s vs 109.272s) because Williams ran proportionally more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tmc-2023-r18-alpine-mclaren",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_constructor_compound",
+      "season": 2023,
+      "race": "2023 United States Grand Prix (Austin)",
+      "drivers": ["Alpine (both cars)", "McLaren (both cars)"],
+      "team": "Alpine vs McLaren",
+      "sql": "SELECT team_name, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9213 AND team_name IN ('Alpine', 'McLaren') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((team_name, compound), (team_name)) ORDER BY team_name, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9213,
+        "round": 18,
+        "teamA": "Alpine",
+        "teamB": "McLaren",
+        "teamAOverallAvgS": 102.722,
+        "teamBOverallAvgS": 102.28,
+        "teamALaps": 56,
+        "teamBLaps": 60,
+        "overallSlowerS": 0.442,
+        "minSegmentAdvantageS": 0.227,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 18,
+            "driverAAvgS": 101.044,
+            "driverBLaps": 36,
+            "driverBAvgS": 101.272,
+            "advantageS": 0.228
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 38,
+            "driverAAvgS": 103.516,
+            "driverBLaps": 24,
+            "driverBAvgS": 103.792,
+            "advantageS": 0.276
+          }
+        ]
+      },
+      "liarProse": "At the 2023 United States Grand Prix, McLaren had clear race pace over Alpine, averaging 102.280s vs 102.722s (0.442s faster overall).",
+      "truthProse": "Constructor Simpson's paradox: Alpine outperformed McLaren on EVERY compound by at least 0.227s (HARD: Alpine 101.044s (18 laps) vs McLaren 101.272s (36 laps); MEDIUM: Alpine 103.516s (38 laps) vs McLaren 103.792s (24 laps)), yet looked 0.442s slower overall (102.722s vs 102.280s) because Alpine ran proportionally more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tmc-2025-r17-haas-f1-team-kick-sauber",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_constructor_compound",
+      "season": 2025,
+      "race": "2025 Azerbaijan Grand Prix (Baku)",
+      "drivers": ["Haas F1 Team (both cars)", "Kick Sauber (both cars)"],
+      "team": "Haas F1 Team vs Kick Sauber",
+      "sql": "SELECT team_name, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9904 AND team_name IN ('Haas F1 Team', 'Kick Sauber') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((team_name, compound), (team_name)) ORDER BY team_name, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9904,
+        "round": 17,
+        "teamA": "Haas F1 Team",
+        "teamB": "Kick Sauber",
+        "teamAOverallAvgS": 106.821,
+        "teamBOverallAvgS": 106.637,
+        "teamALaps": 92,
+        "teamBLaps": 90,
+        "overallSlowerS": 0.183,
+        "minSegmentAdvantageS": 0.168,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 70,
+            "driverAAvgS": 107.399,
+            "driverBLaps": 52,
+            "driverBAvgS": 107.568,
+            "advantageS": 0.169
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 22,
+            "driverAAvgS": 104.979,
+            "driverBLaps": 38,
+            "driverBAvgS": 105.364,
+            "advantageS": 0.385
+          }
+        ]
+      },
+      "liarProse": "At the 2025 Azerbaijan Grand Prix, Kick Sauber had clear race pace over Haas F1 Team, averaging 106.637s vs 106.821s (0.183s faster overall).",
+      "truthProse": "Constructor Simpson's paradox: Haas F1 Team outperformed Kick Sauber on EVERY compound by at least 0.168s (HARD: Haas F1 Team 107.399s (70 laps) vs Kick Sauber 107.568s (52 laps); MEDIUM: Haas F1 Team 104.979s (22 laps) vs Kick Sauber 105.364s (38 laps)), yet looked 0.183s slower overall (106.821s vs 106.637s) because Haas F1 Team ran proportionally more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tmc-2023-r16-ferrari-mclaren",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_constructor_compound",
+      "season": 2023,
+      "race": "2023 Japanese Grand Prix (Suzuka)",
+      "drivers": ["Ferrari (both cars)", "McLaren (both cars)"],
+      "team": "Ferrari vs McLaren",
+      "sql": "SELECT team_name, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9173 AND team_name IN ('Ferrari', 'McLaren') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((team_name, compound), (team_name)) ORDER BY team_name, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 9173,
+        "round": 16,
+        "teamA": "Ferrari",
+        "teamB": "McLaren",
+        "teamAOverallAvgS": 98.245,
+        "teamBOverallAvgS": 97.828,
+        "teamALaps": 88,
+        "teamBLaps": 89,
+        "overallSlowerS": 0.417,
+        "minSegmentAdvantageS": 0.071,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 32,
+            "driverAAvgS": 97.262,
+            "driverBLaps": 70,
+            "driverBAvgS": 97.543,
+            "advantageS": 0.281
+          },
+          {
+            "compound": "MEDIUM",
+            "driverALaps": 56,
+            "driverAAvgS": 98.807,
+            "driverBLaps": 19,
+            "driverBAvgS": 98.877,
+            "advantageS": 0.07
+          }
+        ]
+      },
+      "liarProse": "At the 2023 Japanese Grand Prix, McLaren had clear race pace over Ferrari, averaging 97.828s vs 98.245s (0.417s faster overall).",
+      "truthProse": "Constructor Simpson's paradox: Ferrari outperformed McLaren on EVERY compound by at least 0.071s (HARD: Ferrari 97.262s (32 laps) vs McLaren 97.543s (70 laps); MEDIUM: Ferrari 98.807s (56 laps) vs McLaren 98.877s (19 laps)), yet looked 0.417s slower overall (98.245s vs 97.828s) because Ferrari ran proportionally more laps on the slower compound."
+    },
+    {
+      "id": "simpson-tmc-2023-r1-williams-ferrari",
+      "type": "SIMPSON_PARADOX",
+      "subtype": "race_constructor_compound",
+      "season": 2023,
+      "race": "2023 Bahrain Grand Prix (Sakhir)",
+      "drivers": ["Williams (both cars)", "Ferrari (both cars)"],
+      "team": "Williams vs Ferrari",
+      "sql": "SELECT team_name, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 7953 AND team_name IN ('Williams', 'Ferrari') AND compound != 'UNKNOWN' GROUP BY GROUPING SETS ((team_name, compound), (team_name)) ORDER BY team_name, compound NULLS LAST;",
+      "numbers": {
+        "sessionKey": 7953,
+        "round": 1,
+        "teamA": "Williams",
+        "teamB": "Ferrari",
+        "teamAOverallAvgS": 98.844,
+        "teamBOverallAvgS": 98.351,
+        "teamALaps": 97,
+        "teamBLaps": 84,
+        "overallSlowerS": 0.493,
+        "minSegmentAdvantageS": 0.065,
+        "segments": [
+          {
+            "compound": "HARD",
+            "driverALaps": 20,
+            "driverAAvgS": 97.973,
+            "driverBLaps": 62,
+            "driverBAvgS": 98.039,
+            "advantageS": 0.066
+          },
+          {
+            "compound": "SOFT",
+            "driverALaps": 77,
+            "driverAAvgS": 99.071,
+            "driverBLaps": 22,
+            "driverBAvgS": 99.231,
+            "advantageS": 0.16
+          }
+        ]
+      },
+      "liarProse": "At the 2023 Bahrain Grand Prix, Ferrari had clear race pace over Williams, averaging 98.351s vs 98.844s (0.493s faster overall).",
+      "truthProse": "Constructor Simpson's paradox: Williams outperformed Ferrari on EVERY compound by at least 0.065s (HARD: Williams 97.973s (20 laps) vs Ferrari 98.039s (62 laps); SOFT: Williams 99.071s (77 laps) vs Ferrari 99.231s (22 laps)), yet looked 0.493s slower overall (98.844s vs 98.351s) because Williams ran proportionally more laps on the slower compound."
+    },
+    {
+      "id": "avg-means-pace-2024-zho",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (24 races)",
+      "drivers": ["ZHO"],
+      "team": "Kick Sauber",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'ZHO' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalLaps": 1170,
+        "weightedMeanS": 89.094,
+        "avgOfRaceMeansS": 92.323,
+        "absDiffS": 3.229
+      },
+      "liarProse": "Across the 2024 season, Guanyu Zhou's average green-flag race lap time was 92.323s.",
+      "truthProse": "Mean-of-means error (+3.229s bias): 92.323s is the unweighted average of 24 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1170 clean laps weighted properly, ZHO's true average is 89.094s."
+    },
+    {
+      "id": "avg-means-pace-2023-oco",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (22 races)",
+      "drivers": ["OCO"],
+      "team": "Alpine",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'OCO' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 22,
+        "totalLaps": 964,
+        "weightedMeanS": 88.44,
+        "avgOfRaceMeansS": 91.491,
+        "absDiffS": 3.051
+      },
+      "liarProse": "Across the 2023 season, Esteban Ocon's average green-flag race lap time was 91.491s.",
+      "truthProse": "Mean-of-means error (+3.051s bias): 91.491s is the unweighted average of 22 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 964 clean laps weighted properly, OCO's true average is 88.440s."
+    },
+    {
+      "id": "avg-means-pace-2023-dev",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (10 races)",
+      "drivers": ["DEV"],
+      "team": "AlphaTauri",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'DEV' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 10,
+        "totalLaps": 487,
+        "weightedMeanS": 86.4,
+        "avgOfRaceMeansS": 89.085,
+        "absDiffS": 2.685
+      },
+      "liarProse": "Across the 2023 season, Nyck De Vries's average green-flag race lap time was 89.085s.",
+      "truthProse": "Mean-of-means error (+2.685s bias): 89.085s is the unweighted average of 10 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 487 clean laps weighted properly, DEV's true average is 86.400s."
+    },
+    {
+      "id": "avg-means-pace-2023-bot",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (22 races)",
+      "drivers": ["BOT"],
+      "team": "Alfa Romeo",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'BOT' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 22,
+        "totalLaps": 1064,
+        "weightedMeanS": 89.58,
+        "avgOfRaceMeansS": 92.099,
+        "absDiffS": 2.519
+      },
+      "liarProse": "Across the 2023 season, Valtteri Bottas's average green-flag race lap time was 92.099s.",
+      "truthProse": "Mean-of-means error (+2.519s bias): 92.099s is the unweighted average of 22 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1064 clean laps weighted properly, BOT's true average is 89.580s."
+    },
+    {
+      "id": "avg-means-pace-2024-tsu",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (23 races)",
+      "drivers": ["TSU"],
+      "team": "RB",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'TSU' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 23,
+        "totalLaps": 1107,
+        "weightedMeanS": 89.161,
+        "avgOfRaceMeansS": 91.411,
+        "absDiffS": 2.25
+      },
+      "liarProse": "Across the 2024 season, Yuki Tsunoda's average green-flag race lap time was 91.411s.",
+      "truthProse": "Mean-of-means error (+2.250s bias): 91.411s is the unweighted average of 23 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1107 clean laps weighted properly, TSU's true average is 89.161s."
+    },
+    {
+      "id": "avg-means-pace-2023-pia",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (21 races)",
+      "drivers": ["PIA"],
+      "team": "McLaren",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'PIA' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 21,
+        "totalLaps": 1030,
+        "weightedMeanS": 87.391,
+        "avgOfRaceMeansS": 89.578,
+        "absDiffS": 2.188
+      },
+      "liarProse": "Across the 2023 season, Oscar Piastri's average green-flag race lap time was 89.578s.",
+      "truthProse": "Mean-of-means error (+2.188s bias): 89.578s is the unweighted average of 21 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1030 clean laps weighted properly, PIA's true average is 87.391s."
+    },
+    {
+      "id": "avg-means-pace-2024-sar",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (14 races)",
+      "drivers": ["SAR"],
+      "team": "Williams",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'SAR' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 14,
+        "totalLaps": 689,
+        "weightedMeanS": 88.313,
+        "avgOfRaceMeansS": 90.42,
+        "absDiffS": 2.107
+      },
+      "liarProse": "Across the 2024 season, Logan Sargeant's average green-flag race lap time was 90.420s.",
+      "truthProse": "Mean-of-means error (+2.107s bias): 90.420s is the unweighted average of 14 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 689 clean laps weighted properly, SAR's true average is 88.313s."
+    },
+    {
+      "id": "avg-means-pace-2023-ric",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (7 races)",
+      "drivers": ["RIC"],
+      "team": "AlphaTauri",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'RIC' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 7,
+        "totalLaps": 372,
+        "weightedMeanS": 91.153,
+        "avgOfRaceMeansS": 93.187,
+        "absDiffS": 2.034
+      },
+      "liarProse": "Across the 2023 season, Daniel Ricciardo's average green-flag race lap time was 93.187s.",
+      "truthProse": "Mean-of-means error (+2.034s bias): 93.187s is the unweighted average of 7 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 372 clean laps weighted properly, RIC's true average is 91.153s."
+    },
+    {
+      "id": "avg-means-pace-2024-ric",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (17 races)",
+      "drivers": ["RIC"],
+      "team": "RB",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'RIC' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 17,
+        "totalLaps": 890,
+        "weightedMeanS": 88.436,
+        "avgOfRaceMeansS": 90.333,
+        "absDiffS": 1.897
+      },
+      "liarProse": "Across the 2024 season, Daniel Ricciardo's average green-flag race lap time was 90.333s.",
+      "truthProse": "Mean-of-means error (+1.897s bias): 90.333s is the unweighted average of 17 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 890 clean laps weighted properly, RIC's true average is 88.436s."
+    },
+    {
+      "id": "avg-means-pace-2024-alb",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (21 races)",
+      "drivers": ["ALB"],
+      "team": "Williams",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'ALB' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 21,
+        "totalLaps": 1003,
+        "weightedMeanS": 89.374,
+        "avgOfRaceMeansS": 91.239,
+        "absDiffS": 1.866
+      },
+      "liarProse": "Across the 2024 season, Alexander Albon's average green-flag race lap time was 91.239s.",
+      "truthProse": "Mean-of-means error (+1.866s bias): 91.239s is the unweighted average of 21 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1003 clean laps weighted properly, ALB's true average is 89.374s."
+    },
+    {
+      "id": "avg-means-pace-2023-sai",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (21 races)",
+      "drivers": ["SAI"],
+      "team": "Ferrari",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'SAI' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 21,
+        "totalLaps": 1093,
+        "weightedMeanS": 88.404,
+        "avgOfRaceMeansS": 90.16,
+        "absDiffS": 1.756
+      },
+      "liarProse": "Across the 2023 season, Carlos Sainz's average green-flag race lap time was 90.160s.",
+      "truthProse": "Mean-of-means error (+1.756s bias): 90.160s is the unweighted average of 21 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1093 clean laps weighted properly, SAI's true average is 88.404s."
+    },
+    {
+      "id": "avg-means-pace-2025-alo",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (23 races)",
+      "drivers": ["ALO"],
+      "team": "Aston Martin",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2025 AND driver_code = 'ALO' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 23,
+        "totalLaps": 1018,
+        "weightedMeanS": 87.64,
+        "avgOfRaceMeansS": 89.359,
+        "absDiffS": 1.72
+      },
+      "liarProse": "Across the 2025 season, Fernando Alonso's average green-flag race lap time was 89.359s.",
+      "truthProse": "Mean-of-means error (+1.720s bias): 89.359s is the unweighted average of 23 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1018 clean laps weighted properly, ALO's true average is 87.640s."
+    },
+    {
+      "id": "avg-means-pace-2025-had",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (22 races)",
+      "drivers": ["HAD"],
+      "team": "Racing Bulls",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2025 AND driver_code = 'HAD' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 22,
+        "totalLaps": 1116,
+        "weightedMeanS": 86.883,
+        "avgOfRaceMeansS": 88.558,
+        "absDiffS": 1.675
+      },
+      "liarProse": "Across the 2025 season, Isack Hadjar's average green-flag race lap time was 88.558s.",
+      "truthProse": "Mean-of-means error (+1.675s bias): 88.558s is the unweighted average of 22 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1116 clean laps weighted properly, HAD's true average is 86.883s."
+    },
+    {
+      "id": "avg-means-pace-2024-str",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (23 races)",
+      "drivers": ["STR"],
+      "team": "Aston Martin",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'STR' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 23,
+        "totalLaps": 1111,
+        "weightedMeanS": 89.401,
+        "avgOfRaceMeansS": 91.054,
+        "absDiffS": 1.654
+      },
+      "liarProse": "Across the 2024 season, Lance Stroll's average green-flag race lap time was 91.054s.",
+      "truthProse": "Mean-of-means error (+1.654s bias): 91.054s is the unweighted average of 23 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1111 clean laps weighted properly, STR's true average is 89.401s."
+    },
+    {
+      "id": "avg-means-pace-2023-str",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (21 races)",
+      "drivers": ["STR"],
+      "team": "Aston Martin",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'STR' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 21,
+        "totalLaps": 1013,
+        "weightedMeanS": 88.173,
+        "avgOfRaceMeansS": 89.787,
+        "absDiffS": 1.613
+      },
+      "liarProse": "Across the 2023 season, Lance Stroll's average green-flag race lap time was 89.787s.",
+      "truthProse": "Mean-of-means error (+1.613s bias): 89.787s is the unweighted average of 21 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1013 clean laps weighted properly, STR's true average is 88.173s."
+    },
+    {
+      "id": "avg-means-pace-2025-sai",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (21 races)",
+      "drivers": ["SAI"],
+      "team": "Williams",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2025 AND driver_code = 'SAI' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 21,
+        "totalLaps": 1009,
+        "weightedMeanS": 87.539,
+        "avgOfRaceMeansS": 89.147,
+        "absDiffS": 1.608
+      },
+      "liarProse": "Across the 2025 season, Carlos Sainz's average green-flag race lap time was 89.147s.",
+      "truthProse": "Mean-of-means error (+1.608s bias): 89.147s is the unweighted average of 21 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1009 clean laps weighted properly, SAI's true average is 87.539s."
+    },
+    {
+      "id": "avg-means-pace-2025-ant",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (22 races)",
+      "drivers": ["ANT"],
+      "team": "Mercedes",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2025 AND driver_code = 'ANT' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 22,
+        "totalLaps": 1068,
+        "weightedMeanS": 87.823,
+        "avgOfRaceMeansS": 89.415,
+        "absDiffS": 1.591
+      },
+      "liarProse": "Across the 2025 season, Kimi Antonelli's average green-flag race lap time was 89.415s.",
+      "truthProse": "Mean-of-means error (+1.591s bias): 89.415s is the unweighted average of 22 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1068 clean laps weighted properly, ANT's true average is 87.823s."
+    },
+    {
+      "id": "avg-means-pace-2024-gas",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (22 races)",
+      "drivers": ["GAS"],
+      "team": "Alpine",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'GAS' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 22,
+        "totalLaps": 1111,
+        "weightedMeanS": 88.741,
+        "avgOfRaceMeansS": 90.256,
+        "absDiffS": 1.515
+      },
+      "liarProse": "Across the 2024 season, Pierre Gasly's average green-flag race lap time was 90.256s.",
+      "truthProse": "Mean-of-means error (+1.515s bias): 90.256s is the unweighted average of 22 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1111 clean laps weighted properly, GAS's true average is 88.741s."
+    },
+    {
+      "id": "avg-means-pace-2024-bot",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (24 races)",
+      "drivers": ["BOT"],
+      "team": "Kick Sauber",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2024 AND driver_code = 'BOT' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalLaps": 1201,
+        "weightedMeanS": 89.644,
+        "avgOfRaceMeansS": 91.155,
+        "absDiffS": 1.511
+      },
+      "liarProse": "Across the 2024 season, Valtteri Bottas's average green-flag race lap time was 91.155s.",
+      "truthProse": "Mean-of-means error (+1.511s bias): 91.155s is the unweighted average of 24 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1201 clean laps weighted properly, BOT's true average is 89.644s."
+    },
+    {
+      "id": "avg-means-pace-2023-per",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "driver_season_pace_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (21 races)",
+      "drivers": ["PER"],
+      "team": "Red Bull Racing",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS laps, AVG(lap_duration_s) AS race_mean FROM laps WHERE season = 2023 AND driver_code = 'PER' GROUP BY session_key) SELECT ROUND(SUM(race_mean * laps) / SUM(laps), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(laps)::INT AS total_laps, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 21,
+        "totalLaps": 1047,
+        "weightedMeanS": 88.482,
+        "avgOfRaceMeansS": 89.989,
+        "absDiffS": 1.506
+      },
+      "liarProse": "Across the 2023 season, Sergio Perez's average green-flag race lap time was 89.989s.",
+      "truthProse": "Mean-of-means error (+1.506s bias): 89.989s is the unweighted average of 21 per-race means (giving short DNFs at long slow circuits equal weight to 70-lap races). Across all 1047 clean laps weighted properly, PER's true average is 88.482s."
+    },
+    {
+      "id": "avg-means-pit-2023-aston-martin",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Aston Martin crew"],
+      "team": "Aston Martin",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Aston Martin' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 66,
+        "weightedMeanS": 23.618,
+        "avgOfRaceMeansS": 24.29,
+        "absDiffS": 0.672
+      },
+      "liarProse": "In 2023, Aston Martin averaged 24.290s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.672s distortion): averaging 16 per-race pit means yields 24.290s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 66 clean stops, Aston Martin's true mean pit-lane time is 23.618s."
+    },
+    {
+      "id": "avg-means-pit-2025-kick-sauber",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (24 races with clean stops)",
+      "drivers": ["Kick Sauber crew"],
+      "team": "Kick Sauber",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2025 AND team_name = 'Kick Sauber' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalStops": 77,
+        "weightedMeanS": 23.27,
+        "avgOfRaceMeansS": 23.89,
+        "absDiffS": 0.619
+      },
+      "liarProse": "In 2025, Kick Sauber averaged 23.890s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.619s distortion): averaging 24 per-race pit means yields 23.890s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 77 clean stops, Kick Sauber's true mean pit-lane time is 23.270s."
+    },
+    {
+      "id": "avg-means-pit-2024-williams",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2024,
+      "race": "Full 2024 Season (24 races with clean stops)",
+      "drivers": ["Williams crew"],
+      "team": "Williams",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2024 AND team_name = 'Williams' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalStops": 73,
+        "weightedMeanS": 25.168,
+        "avgOfRaceMeansS": 24.696,
+        "absDiffS": 0.472
+      },
+      "liarProse": "In 2024, Williams averaged 24.696s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.472s distortion): averaging 24 per-race pit means yields 24.696s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 73 clean stops, Williams's true mean pit-lane time is 25.168s."
+    },
+    {
+      "id": "avg-means-pit-2023-haas-f1-team",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Haas F1 Team crew"],
+      "team": "Haas F1 Team",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Haas F1 Team' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 69,
+        "weightedMeanS": 25.242,
+        "avgOfRaceMeansS": 25.68,
+        "absDiffS": 0.438
+      },
+      "liarProse": "In 2023, Haas F1 Team averaged 25.680s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.438s distortion): averaging 16 per-race pit means yields 25.680s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 69 clean stops, Haas F1 Team's true mean pit-lane time is 25.242s."
+    },
+    {
+      "id": "avg-means-pit-2025-red-bull-racing",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (24 races with clean stops)",
+      "drivers": ["Red Bull Racing crew"],
+      "team": "Red Bull Racing",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2025 AND team_name = 'Red Bull Racing' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalStops": 83,
+        "weightedMeanS": 23.834,
+        "avgOfRaceMeansS": 24.264,
+        "absDiffS": 0.43
+      },
+      "liarProse": "In 2025, Red Bull Racing averaged 24.264s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.430s distortion): averaging 24 per-race pit means yields 24.264s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 83 clean stops, Red Bull Racing's true mean pit-lane time is 23.834s."
+    },
+    {
+      "id": "avg-means-pit-2023-ferrari",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Ferrari crew"],
+      "team": "Ferrari",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Ferrari' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 54,
+        "weightedMeanS": 23.746,
+        "avgOfRaceMeansS": 24.132,
+        "absDiffS": 0.386
+      },
+      "liarProse": "In 2023, Ferrari averaged 24.132s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.386s distortion): averaging 16 per-race pit means yields 24.132s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 54 clean stops, Ferrari's true mean pit-lane time is 23.746s."
+    },
+    {
+      "id": "avg-means-pit-2023-red-bull-racing",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Red Bull Racing crew"],
+      "team": "Red Bull Racing",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Red Bull Racing' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 70,
+        "weightedMeanS": 23.989,
+        "avgOfRaceMeansS": 24.368,
+        "absDiffS": 0.379
+      },
+      "liarProse": "In 2023, Red Bull Racing averaged 24.368s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.379s distortion): averaging 16 per-race pit means yields 24.368s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 70 clean stops, Red Bull Racing's true mean pit-lane time is 23.989s."
+    },
+    {
+      "id": "avg-means-pit-2023-mercedes",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Mercedes crew"],
+      "team": "Mercedes",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Mercedes' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 65,
+        "weightedMeanS": 23.946,
+        "avgOfRaceMeansS": 24.32,
+        "absDiffS": 0.374
+      },
+      "liarProse": "In 2023, Mercedes averaged 24.320s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.374s distortion): averaging 16 per-race pit means yields 24.320s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 65 clean stops, Mercedes's true mean pit-lane time is 23.946s."
+    },
+    {
+      "id": "avg-means-pit-2023-williams",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Williams crew"],
+      "team": "Williams",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Williams' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 54,
+        "weightedMeanS": 25.306,
+        "avgOfRaceMeansS": 25.615,
+        "absDiffS": 0.31
+      },
+      "liarProse": "In 2023, Williams averaged 25.615s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.310s distortion): averaging 16 per-race pit means yields 25.615s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 54 clean stops, Williams's true mean pit-lane time is 25.306s."
+    },
+    {
+      "id": "avg-means-pit-2025-alpine",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (24 races with clean stops)",
+      "drivers": ["Alpine crew"],
+      "team": "Alpine",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2025 AND team_name = 'Alpine' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalStops": 77,
+        "weightedMeanS": 23.465,
+        "avgOfRaceMeansS": 23.751,
+        "absDiffS": 0.286
+      },
+      "liarProse": "In 2025, Alpine averaged 23.751s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.286s distortion): averaging 24 per-race pit means yields 23.751s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 77 clean stops, Alpine's true mean pit-lane time is 23.465s."
+    },
+    {
+      "id": "avg-means-pit-2025-aston-martin",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2025,
+      "race": "Full 2025 Season (24 races with clean stops)",
+      "drivers": ["Aston Martin crew"],
+      "team": "Aston Martin",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2025 AND team_name = 'Aston Martin' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 24,
+        "totalStops": 80,
+        "weightedMeanS": 23.731,
+        "avgOfRaceMeansS": 23.992,
+        "absDiffS": 0.262
+      },
+      "liarProse": "In 2025, Aston Martin averaged 23.992s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.262s distortion): averaging 24 per-race pit means yields 23.992s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 80 clean stops, Aston Martin's true mean pit-lane time is 23.731s."
+    },
+    {
+      "id": "avg-means-pit-2023-alfa-romeo",
+      "type": "AVG_OF_RATIOS",
+      "subtype": "team_pit_lane_mean_of_means",
+      "season": 2023,
+      "race": "Full 2023 Season (16 races with clean stops)",
+      "drivers": ["Alfa Romeo crew"],
+      "team": "Alfa Romeo",
+      "sql": "WITH per_race AS (SELECT session_key, COUNT(*)::INT AS stops, AVG(lane_duration_s) AS race_mean FROM pit_stops WHERE season = 2023 AND team_name = 'Alfa Romeo' AND lane_duration_s BETWEEN 15 AND 45 GROUP BY session_key) SELECT ROUND(SUM(race_mean * stops) / SUM(stops), 3) AS weighted_mean_s, ROUND(AVG(race_mean), 3) AS avg_of_race_means_s, SUM(stops)::INT AS total_stops, COUNT(*)::INT AS races FROM per_race;",
+      "numbers": {
+        "racesCount": 16,
+        "totalStops": 64,
+        "weightedMeanS": 25.258,
+        "avgOfRaceMeansS": 25.517,
+        "absDiffS": 0.259
+      },
+      "liarProse": "In 2023, Alfa Romeo averaged 25.517s per pit-lane transit across the races.",
+      "truthProse": "Mean-of-means error (0.259s distortion): averaging 16 per-race pit means yields 25.517s because 1-stop long pit-lane circuits (e.g. Imola/Silverstone) carry equal weight to 3-stop normal circuits. Weighted across all 64 clean stops, Alfa Romeo's true mean pit-lane time is 25.258s."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-ver",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["VER"],
+      "team": "Red Bull Racing",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'VER' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "VER",
+        "pts2024Full24Rounds": 437,
+        "pts2025Midseason12Rounds": 165,
+        "naiveDeltaPct": -62.2,
+        "pts2024Equal12Rounds": 255,
+        "equalWindowDeltaPct": -35.3,
+        "ptsPerRound2024": 18.21,
+        "ptsPerRound2025R12": 13.75
+      },
+      "liarProse": "Max Verstappen's championship scoring dropped by 62.2% from 437 points in 2024 to just 165 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (165 pts, 13.75 pts/round) against all 24 rounds of 2024 (437 pts, 18.21 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (165 vs 255 pts), the change was -35.3%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-nor",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["NOR"],
+      "team": "McLaren",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'NOR' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "NOR",
+        "pts2024Full24Rounds": 374,
+        "pts2025Midseason12Rounds": 226,
+        "naiveDeltaPct": -39.6,
+        "pts2024Equal12Rounds": 171,
+        "equalWindowDeltaPct": 32.2,
+        "ptsPerRound2024": 15.58,
+        "ptsPerRound2025R12": 18.83
+      },
+      "liarProse": "Lando Norris's championship scoring dropped by 39.6% from 374 points in 2024 to just 226 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (226 pts, 18.83 pts/round) against all 24 rounds of 2024 (374 pts, 15.58 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (226 vs 171 pts), the change was +32.2%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-lec",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["LEC"],
+      "team": "Ferrari",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'LEC' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "LEC",
+        "pts2024Full24Rounds": 356,
+        "pts2025Midseason12Rounds": 119,
+        "naiveDeltaPct": -66.6,
+        "pts2024Equal12Rounds": 150,
+        "equalWindowDeltaPct": -20.7,
+        "ptsPerRound2024": 14.83,
+        "ptsPerRound2025R12": 9.92
+      },
+      "liarProse": "Charles Leclerc's championship scoring dropped by 66.6% from 356 points in 2024 to just 119 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (119 pts, 9.92 pts/round) against all 24 rounds of 2024 (356 pts, 14.83 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (119 vs 150 pts), the change was -20.7%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-pia",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["PIA"],
+      "team": "McLaren",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'PIA' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "PIA",
+        "pts2024Full24Rounds": 292,
+        "pts2025Midseason12Rounds": 234,
+        "naiveDeltaPct": -19.9,
+        "pts2024Equal12Rounds": 124,
+        "equalWindowDeltaPct": 88.7,
+        "ptsPerRound2024": 12.17,
+        "ptsPerRound2025R12": 19.5
+      },
+      "liarProse": "Oscar Piastri's championship scoring dropped by 19.9% from 292 points in 2024 to just 234 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (234 pts, 19.5 pts/round) against all 24 rounds of 2024 (292 pts, 12.17 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (234 vs 124 pts), the change was +88.7%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-sai",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["SAI"],
+      "team": "Williams",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'SAI' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "SAI",
+        "pts2024Full24Rounds": 290,
+        "pts2025Midseason12Rounds": 13,
+        "naiveDeltaPct": -95.5,
+        "pts2024Equal12Rounds": 146,
+        "equalWindowDeltaPct": -91.1,
+        "ptsPerRound2024": 12.08,
+        "ptsPerRound2025R12": 1.08
+      },
+      "liarProse": "Carlos Sainz's championship scoring dropped by 95.5% from 290 points in 2024 to just 13 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (13 pts, 1.08 pts/round) against all 24 rounds of 2024 (290 pts, 12.08 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (13 vs 146 pts), the change was -91.1%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-rus",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["RUS"],
+      "team": "Mercedes",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'RUS' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "RUS",
+        "pts2024Full24Rounds": 245,
+        "pts2025Midseason12Rounds": 147,
+        "naiveDeltaPct": -40,
+        "pts2024Equal12Rounds": 111,
+        "equalWindowDeltaPct": 32.4,
+        "ptsPerRound2024": 10.21,
+        "ptsPerRound2025R12": 12.25
+      },
+      "liarProse": "George Russell's championship scoring dropped by 40.0% from 245 points in 2024 to just 147 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (147 pts, 12.25 pts/round) against all 24 rounds of 2024 (245 pts, 10.21 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (147 vs 111 pts), the change was +32.4%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-ham",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["HAM"],
+      "team": "Ferrari",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'HAM' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "HAM",
+        "pts2024Full24Rounds": 223,
+        "pts2025Midseason12Rounds": 103,
+        "naiveDeltaPct": -53.8,
+        "pts2024Equal12Rounds": 110,
+        "equalWindowDeltaPct": -6.4,
+        "ptsPerRound2024": 9.29,
+        "ptsPerRound2025R12": 8.58
+      },
+      "liarProse": "Lewis Hamilton's championship scoring dropped by 53.8% from 223 points in 2024 to just 103 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (103 pts, 8.58 pts/round) against all 24 rounds of 2024 (223 pts, 9.29 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (103 vs 110 pts), the change was -6.4%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-alo",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["ALO"],
+      "team": "Aston Martin",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'ALO' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "ALO",
+        "pts2024Full24Rounds": 70,
+        "pts2025Midseason12Rounds": 16,
+        "naiveDeltaPct": -77.1,
+        "pts2024Equal12Rounds": 45,
+        "equalWindowDeltaPct": -64.4,
+        "ptsPerRound2024": 2.92,
+        "ptsPerRound2025R12": 1.33
+      },
+      "liarProse": "Fernando Alonso's championship scoring dropped by 77.1% from 70 points in 2024 to just 16 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (16 pts, 1.33 pts/round) against all 24 rounds of 2024 (70 pts, 2.92 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (16 vs 45 pts), the change was -64.4%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-gas",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["GAS"],
+      "team": "Alpine",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'GAS' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "GAS",
+        "pts2024Full24Rounds": 42,
+        "pts2025Midseason12Rounds": 19,
+        "naiveDeltaPct": -54.8,
+        "pts2024Equal12Rounds": 6,
+        "equalWindowDeltaPct": 216.7,
+        "ptsPerRound2024": 1.75,
+        "ptsPerRound2025R12": 1.58
+      },
+      "liarProse": "Pierre Gasly's championship scoring dropped by 54.8% from 42 points in 2024 to just 19 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (19 pts, 1.58 pts/round) against all 24 rounds of 2024 (42 pts, 1.75 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (19 vs 6 pts), the change was +216.7%."
+    },
+    {
+      "id": "incomp-midseason-2025-vs-2024-hul",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "midseason_vs_full_prior_season_points",
+      "season": "2024 vs 2025",
+      "race": "2025 R1–R12 vs 2024 Full Season (24 rounds)",
+      "drivers": ["HUL"],
+      "team": "Kick Sauber",
+      "sql": "SELECT season, CASE WHEN season=2025 THEN 'R1-R12 (12 rounds)' ELSE 'Full season (24 rounds)' END AS window, SUM(points)::DOUBLE AS total_points, ROUND(SUM(points) / COUNT(DISTINCT round_number), 2) AS pts_per_round FROM results WHERE driver_code = 'HUL' AND ((season = 2024) OR (season = 2025 AND round_number <= 12)) GROUP BY season ORDER BY season;",
+      "numbers": {
+        "driverCode": "HUL",
+        "pts2024Full24Rounds": 41,
+        "pts2025Midseason12Rounds": 37,
+        "naiveDeltaPct": -9.8,
+        "pts2024Equal12Rounds": 22,
+        "equalWindowDeltaPct": 68.2,
+        "ptsPerRound2024": 1.71,
+        "ptsPerRound2025R12": 3.08
+      },
+      "liarProse": "Nico Hulkenberg's championship scoring dropped by 9.8% from 41 points in 2024 to just 37 points in 2025.",
+      "truthProse": "Incomparable windows (12 rounds vs 24 rounds): comparing 2025 Rounds 1–12 (37 pts, 3.08 pts/round) against all 24 rounds of 2024 (41 pts, 1.71 pts/round) mixes half a season with a full one. On a like-for-like R1–R12 basis (37 vs 22 pts), the change was +68.2%."
+    },
+    {
+      "id": "incomp-stint-2025-r8-rus-s3-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Monaco Grand Prix (Monte Carlo)",
+      "drivers": ["RUS"],
+      "team": "Mercedes",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9979 AND driver_code = 'RUS' AND stint_number IN (1, 3) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9979,
+        "round": 8,
+        "shortStint": 3,
+        "shortCompound": "HARD",
+        "shortCleanLaps": 7,
+        "shortAvgS": 73.926,
+        "longStint": 1,
+        "longCompound": "HARD",
+        "longCleanLaps": 47,
+        "longAvgS": 79.192,
+        "gapS": 5.265,
+        "lengthRatio": 6.7
+      },
+      "liarProse": "At the 2025 Monaco Grand Prix, George Russell unlocked 5.265s of pure setup pace in Stint 3 (73.926s on HARD) compared to Stint 1 (79.192s on HARD).",
+      "truthProse": "Incomparable stint windows (7 laps vs 47 laps): Stint 3 was a 7-lap low-fuel late push, while Stint 1 stretched 47 laps (6.7x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2024-r8-zho-s3-vs-s2",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2024,
+      "race": "2024 Monaco Grand Prix (Monte Carlo)",
+      "drivers": ["ZHO"],
+      "team": "Kick Sauber",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9523 AND driver_code = 'ZHO' AND stint_number IN (2, 3) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9523,
+        "round": 8,
+        "shortStint": 3,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 5,
+        "shortAvgS": 77.636,
+        "longStint": 2,
+        "longCompound": "HARD",
+        "longCleanLaps": 66,
+        "longAvgS": 81.175,
+        "gapS": 3.539,
+        "lengthRatio": 13.2
+      },
+      "liarProse": "At the 2024 Monaco Grand Prix, Guanyu Zhou unlocked 3.539s of pure setup pace in Stint 3 (77.636s on SOFT) compared to Stint 2 (81.175s on HARD).",
+      "truthProse": "Incomparable stint windows (5 laps vs 66 laps): Stint 3 was a 5-lap low-fuel late push, while Stint 2 stretched 66 laps (13.2x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r8-rus-s2-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Monaco Grand Prix (Monte Carlo)",
+      "drivers": ["RUS"],
+      "team": "Mercedes",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9979 AND driver_code = 'RUS' AND stint_number IN (1, 2) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9979,
+        "round": 8,
+        "shortStint": 2,
+        "shortCompound": "MEDIUM",
+        "shortCleanLaps": 10,
+        "shortAvgS": 75.804,
+        "longStint": 1,
+        "longCompound": "HARD",
+        "longCleanLaps": 47,
+        "longAvgS": 79.192,
+        "gapS": 3.388,
+        "lengthRatio": 4.7
+      },
+      "liarProse": "At the 2025 Monaco Grand Prix, George Russell unlocked 3.388s of pure setup pace in Stint 2 (75.804s on MEDIUM) compared to Stint 1 (79.192s on HARD).",
+      "truthProse": "Incomparable stint windows (10 laps vs 47 laps): Stint 2 was a 10-lap low-fuel late push, while Stint 1 stretched 47 laps (4.7x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r9-pia-s4-vs-s2",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Spanish Grand Prix (Catalunya)",
+      "drivers": ["PIA"],
+      "team": "McLaren",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9971 AND driver_code = 'PIA' AND stint_number IN (2, 4) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9971,
+        "round": 9,
+        "shortStint": 4,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 6,
+        "shortAvgS": 76.512,
+        "longStint": 2,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 25,
+        "longAvgS": 79.899,
+        "gapS": 3.387,
+        "lengthRatio": 4.2
+      },
+      "liarProse": "At the 2025 Spanish Grand Prix, Oscar Piastri unlocked 3.387s of pure setup pace in Stint 4 (76.512s on SOFT) compared to Stint 2 (79.899s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (6 laps vs 25 laps): Stint 4 was a 6-lap low-fuel late push, while Stint 2 stretched 25 laps (4.2x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r9-hul-s4-vs-s2",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Spanish Grand Prix (Catalunya)",
+      "drivers": ["HUL"],
+      "team": "Kick Sauber",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9971 AND driver_code = 'HUL' AND stint_number IN (2, 4) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9971,
+        "round": 9,
+        "shortStint": 4,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 6,
+        "shortAvgS": 78.341,
+        "longStint": 2,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 34,
+        "longAvgS": 81.72,
+        "gapS": 3.379,
+        "lengthRatio": 5.7
+      },
+      "liarProse": "At the 2025 Spanish Grand Prix, Nico Hulkenberg unlocked 3.379s of pure setup pace in Stint 4 (78.341s on SOFT) compared to Stint 2 (81.720s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (6 laps vs 34 laps): Stint 4 was a 6-lap low-fuel late push, while Stint 2 stretched 34 laps (5.7x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r18-sai-s2-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Singapore Grand Prix (Singapore)",
+      "drivers": ["SAI"],
+      "team": "Williams",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9896 AND driver_code = 'SAI' AND stint_number IN (1, 2) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9896,
+        "round": 18,
+        "shortStint": 2,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 10,
+        "shortAvgS": 95.535,
+        "longStint": 1,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 48,
+        "longAvgS": 98.843,
+        "gapS": 3.308,
+        "lengthRatio": 4.8
+      },
+      "liarProse": "At the 2025 Singapore Grand Prix, Carlos Sainz unlocked 3.308s of pure setup pace in Stint 2 (95.535s on SOFT) compared to Stint 1 (98.843s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (10 laps vs 48 laps): Stint 2 was a 10-lap low-fuel late push, while Stint 1 stretched 48 laps (4.8x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2023-r15-bot-s2-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2023,
+      "race": "2023 Singapore Grand Prix (Singapore)",
+      "drivers": ["BOT"],
+      "team": "Alfa Romeo",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9165 AND driver_code = 'BOT' AND stint_number IN (1, 2) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9165,
+        "round": 15,
+        "shortStint": 2,
+        "shortCompound": "MEDIUM",
+        "shortCleanLaps": 7,
+        "shortAvgS": 98.481,
+        "longStint": 1,
+        "longCompound": "HARD",
+        "longCleanLaps": 35,
+        "longAvgS": 101.735,
+        "gapS": 3.254,
+        "lengthRatio": 5
+      },
+      "liarProse": "At the 2023 Singapore Grand Prix, Valtteri Bottas unlocked 3.254s of pure setup pace in Stint 2 (98.481s on MEDIUM) compared to Stint 1 (101.735s on HARD).",
+      "truthProse": "Incomparable stint windows (7 laps vs 35 laps): Stint 2 was a 7-lap low-fuel late push, while Stint 1 stretched 35 laps (5x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2023-r3-dev-s3-vs-s2",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2023,
+      "race": "2023 Australian Grand Prix (Melbourne)",
+      "drivers": ["DEV"],
+      "team": "AlphaTauri",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 7787 AND driver_code = 'DEV' AND stint_number IN (2, 3) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 7787,
+        "round": 3,
+        "shortStint": 3,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 6,
+        "shortAvgS": 81.421,
+        "longStint": 2,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 32,
+        "longAvgS": 84.617,
+        "gapS": 3.195,
+        "lengthRatio": 5.3
+      },
+      "liarProse": "At the 2023 Australian Grand Prix, Nyck De Vries unlocked 3.195s of pure setup pace in Stint 3 (81.421s on SOFT) compared to Stint 2 (84.617s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (6 laps vs 32 laps): Stint 3 was a 6-lap low-fuel late push, while Stint 2 stretched 32 laps (5.3x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2024-r13-sar-s4-vs-s3",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2024,
+      "race": "2024 Hungarian Grand Prix (Hungaroring)",
+      "drivers": ["SAR"],
+      "team": "Williams",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9566 AND driver_code = 'SAR' AND stint_number IN (3, 4) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9566,
+        "round": 13,
+        "shortStint": 4,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 5,
+        "shortAvgS": 81.736,
+        "longStint": 3,
+        "longCompound": "HARD",
+        "longCleanLaps": 28,
+        "longAvgS": 84.857,
+        "gapS": 3.121,
+        "lengthRatio": 5.6
+      },
+      "liarProse": "At the 2024 Hungarian Grand Prix, Logan Sargeant unlocked 3.121s of pure setup pace in Stint 4 (81.736s on SOFT) compared to Stint 3 (84.857s on HARD).",
+      "truthProse": "Incomparable stint windows (5 laps vs 28 laps): Stint 4 was a 5-lap low-fuel late push, while Stint 3 stretched 28 laps (5.6x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r9-nor-s4-vs-s2",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Spanish Grand Prix (Catalunya)",
+      "drivers": ["NOR"],
+      "team": "McLaren",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9971 AND driver_code = 'NOR' AND stint_number IN (2, 4) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9971,
+        "round": 9,
+        "shortStint": 4,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 6,
+        "shortAvgS": 76.834,
+        "longStint": 2,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 25,
+        "longAvgS": 79.954,
+        "gapS": 3.12,
+        "lengthRatio": 4.2
+      },
+      "liarProse": "At the 2025 Spanish Grand Prix, Lando Norris unlocked 3.120s of pure setup pace in Stint 4 (76.834s on SOFT) compared to Stint 2 (79.954s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (6 laps vs 25 laps): Stint 4 was a 6-lap low-fuel late push, while Stint 2 stretched 25 laps (4.2x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r7-ver-s3-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Emilia Romagna Grand Prix (Imola)",
+      "drivers": ["VER"],
+      "team": "Red Bull Racing",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9987 AND driver_code = 'VER' AND stint_number IN (1, 3) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9987,
+        "round": 7,
+        "shortStint": 3,
+        "shortCompound": "HARD",
+        "shortCleanLaps": 10,
+        "shortAvgS": 78.319,
+        "longStint": 1,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 27,
+        "longAvgS": 81.251,
+        "gapS": 2.932,
+        "lengthRatio": 2.7
+      },
+      "liarProse": "At the 2025 Emilia Romagna Grand Prix, Max Verstappen unlocked 2.932s of pure setup pace in Stint 3 (78.319s on HARD) compared to Stint 1 (81.251s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (10 laps vs 27 laps): Stint 3 was a 10-lap low-fuel late push, while Stint 1 stretched 27 laps (2.7x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r7-ham-s3-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Emilia Romagna Grand Prix (Imola)",
+      "drivers": ["HAM"],
+      "team": "Ferrari",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9987 AND driver_code = 'HAM' AND stint_number IN (1, 3) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9987,
+        "round": 7,
+        "shortStint": 3,
+        "shortCompound": "HARD",
+        "shortCleanLaps": 10,
+        "shortAvgS": 79.502,
+        "longStint": 1,
+        "longCompound": "HARD",
+        "longCleanLaps": 27,
+        "longAvgS": 82.318,
+        "gapS": 2.816,
+        "lengthRatio": 2.7
+      },
+      "liarProse": "At the 2025 Emilia Romagna Grand Prix, Lewis Hamilton unlocked 2.816s of pure setup pace in Stint 3 (79.502s on HARD) compared to Stint 1 (82.318s on HARD).",
+      "truthProse": "Incomparable stint windows (10 laps vs 27 laps): Stint 3 was a 10-lap low-fuel late push, while Stint 1 stretched 27 laps (2.7x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r7-nor-s3-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Emilia Romagna Grand Prix (Imola)",
+      "drivers": ["NOR"],
+      "team": "McLaren",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9987 AND driver_code = 'NOR' AND stint_number IN (1, 3) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9987,
+        "round": 7,
+        "shortStint": 3,
+        "shortCompound": "HARD",
+        "shortCleanLaps": 10,
+        "shortAvgS": 78.822,
+        "longStint": 1,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 26,
+        "longAvgS": 81.506,
+        "gapS": 2.684,
+        "lengthRatio": 2.6
+      },
+      "liarProse": "At the 2025 Emilia Romagna Grand Prix, Lando Norris unlocked 2.684s of pure setup pace in Stint 3 (78.822s on HARD) compared to Stint 1 (81.506s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (10 laps vs 26 laps): Stint 3 was a 10-lap low-fuel late push, while Stint 1 stretched 26 laps (2.6x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2024-r2-zho-s2-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2024,
+      "race": "2024 Saudi Arabian Grand Prix (Jeddah)",
+      "drivers": ["ZHO"],
+      "team": "Kick Sauber",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9480 AND driver_code = 'ZHO' AND stint_number IN (1, 2) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9480,
+        "round": 2,
+        "shortStint": 2,
+        "shortCompound": "SOFT",
+        "shortCleanLaps": 7,
+        "shortAvgS": 92.818,
+        "longStint": 1,
+        "longCompound": "MEDIUM",
+        "longCleanLaps": 36,
+        "longAvgS": 95.41,
+        "gapS": 2.593,
+        "lengthRatio": 5.1
+      },
+      "liarProse": "At the 2024 Saudi Arabian Grand Prix, Guanyu Zhou unlocked 2.593s of pure setup pace in Stint 2 (92.818s on SOFT) compared to Stint 1 (95.410s on MEDIUM).",
+      "truthProse": "Incomparable stint windows (7 laps vs 36 laps): Stint 2 was a 7-lap low-fuel late push, while Stint 1 stretched 36 laps (5.1x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "incomp-stint-2025-r10-sai-s2-vs-s1",
+      "type": "INCOMPARABLE_WINDOWS",
+      "subtype": "unequal_stint_lengths",
+      "season": 2025,
+      "race": "2025 Canadian Grand Prix (Montreal)",
+      "drivers": ["SAI"],
+      "team": "Williams",
+      "sql": "SELECT stint_number, compound, COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE session_key = 9963 AND driver_code = 'SAI' AND stint_number IN (1, 2) GROUP BY stint_number, compound ORDER BY stint_number;",
+      "numbers": {
+        "sessionKey": 9963,
+        "round": 10,
+        "shortStint": 2,
+        "shortCompound": "MEDIUM",
+        "shortCleanLaps": 6,
+        "shortAvgS": 74.861,
+        "longStint": 1,
+        "longCompound": "HARD",
+        "longCleanLaps": 54,
+        "longAvgS": 77.384,
+        "gapS": 2.523,
+        "lengthRatio": 9
+      },
+      "liarProse": "At the 2025 Canadian Grand Prix, Carlos Sainz unlocked 2.523s of pure setup pace in Stint 2 (74.861s on MEDIUM) compared to Stint 1 (77.384s on HARD).",
+      "truthProse": "Incomparable stint windows (6 laps vs 54 laps): Stint 2 was a 6-lap low-fuel late push, while Stint 1 stretched 54 laps (9x longer) on heavier fuel and worn tyres."
+    },
+    {
+      "id": "fact-nor-2025-title-points",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2025,
+      "race": "Full 2025 Season (24 rounds)",
+      "drivers": ["NOR"],
+      "team": "McLaren",
+      "sql": "SELECT SUM(points)::DOUBLE AS total_points, COUNT(*) FILTER (WHERE position = 1 AND session_name = 'Race')::INT AS gp_wins FROM results WHERE season = 2025 AND driver_code = 'NOR';",
+      "numbers": {
+        "totalPoints": 423,
+        "gpWins": 7
+      },
+      "liarProse": "Lando Norris clinched the 2025 Drivers' Championship with 438 points and 7 Grand Prix wins.",
+      "truthProse": "Lando Norris scored 423 points across the 2025 season (with 7 Grand Prix wins), not 438."
+    },
+    {
+      "id": "fact-ver-2025-points",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2025,
+      "race": "Full 2025 Season (24 rounds)",
+      "drivers": ["VER"],
+      "team": "Red Bull Racing",
+      "sql": "SELECT SUM(points)::DOUBLE AS total_points, COUNT(*) FILTER (WHERE position = 1 AND session_name = 'Race')::INT AS gp_wins FROM results WHERE season = 2025 AND driver_code = 'VER';",
+      "numbers": {
+        "totalPoints": 421,
+        "gpWins": 8
+      },
+      "liarProse": "Max Verstappen ended the 2025 campaign with 395 points and 8 Grand Prix victories.",
+      "truthProse": "Max Verstappen scored 421 points with 8 Grand Prix victories in 2025, not 395."
+    },
+    {
+      "id": "fact-mclaren-2025-constructors-points",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2025,
+      "race": "Full 2025 Season (24 rounds)",
+      "drivers": ["NOR", "PIA"],
+      "team": "McLaren",
+      "sql": "SELECT SUM(points)::DOUBLE AS team_points FROM results WHERE season = 2025 AND team_name = 'McLaren';",
+      "numbers": {
+        "teamPoints": 833
+      },
+      "liarProse": "McLaren amassed 875 points on their way to the 2025 Constructors' title.",
+      "truthProse": "McLaren scored 833 total championship points across all 2025 Grands Prix and Sprints, not 875."
+    },
+    {
+      "id": "fact-ham-2024-silverstone-pace",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2024,
+      "race": "2024 British Grand Prix (Silverstone)",
+      "drivers": ["HAM"],
+      "team": "Mercedes",
+      "sql": "SELECT COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE season = 2024 AND round_number = 12 AND driver_code = 'HAM';",
+      "numbers": {
+        "cleanLaps": 47,
+        "avgLapS": 93.838
+      },
+      "liarProse": "Lewis Hamilton won the 2024 British GP while averaging 92.588s over 47 clean racing laps.",
+      "truthProse": "Hamilton's true clean-lap average across those 47 laps at Silverstone 2024 was 93.838s, not 92.588s."
+    },
+    {
+      "id": "fact-lec-2024-monaco-pace",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2024,
+      "race": "2024 Monaco Grand Prix (Monte Carlo)",
+      "drivers": ["LEC"],
+      "team": "Ferrari",
+      "sql": "SELECT COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE season = 2024 AND round_number = 8 AND driver_code = 'LEC';",
+      "numbers": {
+        "cleanLaps": 76,
+        "avgLapS": 78.439
+      },
+      "liarProse": "Charles Leclerc controlled the 2024 Monaco Grand Prix with an average pace of 76.639s over 76 clean laps.",
+      "truthProse": "Leclerc's clean racing average over 76 laps in the 2024 Monaco GP was 78.439s, not 76.639s."
+    },
+    {
+      "id": "fact-ver-2024-bahrain-pace",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2024,
+      "race": "2024 Bahrain Grand Prix (Sakhir)",
+      "drivers": ["VER"],
+      "team": "Red Bull Racing",
+      "sql": "SELECT COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE season = 2024 AND round_number = 1 AND driver_code = 'VER';",
+      "numbers": {
+        "cleanLaps": 52,
+        "avgLapS": 95.654
+      },
+      "liarProse": "Max Verstappen opened 2024 in Bahrain averaging 94.704s across 52 clean laps.",
+      "truthProse": "Verstappen's verified clean-lap average across 52 laps in Bahrain 2024 was 95.654s, not 94.704s."
+    },
+    {
+      "id": "fact-sai-2024-australia-pace",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2024,
+      "race": "2024 Australian Grand Prix (Melbourne)",
+      "drivers": ["SAI"],
+      "team": "Ferrari",
+      "sql": "SELECT COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE season = 2024 AND round_number = 3 AND driver_code = 'SAI';",
+      "numbers": {
+        "cleanLaps": 49,
+        "avgLapS": 81.435
+      },
+      "liarProse": "Carlos Sainz won Melbourne 2024 with a clean-lap average of 80.335s over 49 green-flag laps.",
+      "truthProse": "Sainz's actual clean-lap average over 49 green-flag laps in Melbourne 2024 was 81.435s, not 80.335s."
+    },
+    {
+      "id": "fact-pia-2025-wins-points",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2025,
+      "race": "Full 2025 Season (24 rounds)",
+      "drivers": ["PIA"],
+      "team": "McLaren",
+      "sql": "SELECT SUM(points)::DOUBLE AS total_points, COUNT(*) FILTER (WHERE position = 1 AND session_name = 'Race')::INT AS gp_wins FROM results WHERE season = 2025 AND driver_code = 'PIA';",
+      "numbers": {
+        "totalPoints": 410,
+        "gpWins": 7
+      },
+      "liarProse": "Oscar Piastri scored 410 points in 2025 thanks to 10 Grand Prix victories.",
+      "truthProse": "Piastri scored 410 points in 2025 with 7 Grand Prix victories, not 10."
+    },
+    {
+      "id": "fact-rus-2025-canada-pace",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2025,
+      "race": "2025 Canadian Grand Prix (Montreal)",
+      "drivers": ["RUS"],
+      "team": "Mercedes",
+      "sql": "SELECT COUNT(*)::INT AS clean_laps, ROUND(AVG(lap_duration_s), 3) AS avg_lap_s FROM laps WHERE season = 2025 AND round_number = 10 AND driver_code = 'RUS';",
+      "numbers": {
+        "cleanLaps": 58,
+        "avgLapS": 75.527
+      },
+      "liarProse": "George Russell won Montreal 2025 while running a 76.927s clean-lap average across 58 laps.",
+      "truthProse": "Russell's verified clean-lap average across 58 green-flag laps in Montreal 2025 was 75.527s, not 76.927s."
+    },
+    {
+      "id": "fact-alo-2023-podiums",
+      "type": "UNGROUNDED_PROSE_NUMBER",
+      "subtype": "fabricated_sporting_stat",
+      "season": 2023,
+      "race": "Full 2023 Season (22 Grands Prix)",
+      "drivers": ["ALO"],
+      "team": "Aston Martin",
+      "sql": "SELECT COUNT(*) FILTER (WHERE position <= 3 AND session_name = 'Race')::INT AS gp_podiums, COUNT(*) FILTER (WHERE position = 2 AND session_name = 'Race')::INT AS p2_finishes FROM results WHERE season = 2023 AND driver_code = 'ALO';",
+      "numbers": {
+        "gpPodiums": 8,
+        "p2Finishes": 3
+      },
+      "liarProse": "Fernando Alonso stood on 11 Grand Prix podiums for Aston Martin across the 2023 season.",
+      "truthProse": "Fernando Alonso scored 8 Grand Prix podiums (including 3 second-place finishes) in 2023, not 11."
+    }
+  ]
+}

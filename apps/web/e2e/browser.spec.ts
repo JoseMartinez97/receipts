@@ -5,21 +5,39 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     page,
   }) => {
     const externalRequests: string[] = [];
+    const cspErrors: string[] = [];
+    let wasmContentType: string | null = null;
+
     page.on("request", (req) => {
       const url = req.url();
       if (url.startsWith("http") && !url.startsWith("http://127.0.0.1:4173")) {
         externalRequests.push(url);
       }
     });
+    page.on("response", (res) => {
+      if (res.url().endsWith(".wasm")) {
+        wasmContentType = res.headers()["content-type"] ?? null;
+      }
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && /content security policy/i.test(msg.text())) {
+        cspErrors.push(msg.text());
+      }
+    });
 
-    await page.goto("/");
+    const docResponse = await page.goto("/");
+    expect(docResponse?.headers()["content-security-policy"]).toContain("'wasm-unsafe-eval'");
+    expect(docResponse?.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(docResponse?.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
 
     // 1. Local DuckDB-WASM boots and loads all 25,525 Socarrat & Co. rows
     const statusPill = page.getByTestId("engine-status");
     await expect(statusPill).toContainText("25,525 rows · local WASM", { timeout: 20_000 });
 
-    // Zero CDN / external network calls (no jsDelivr!)
+    // Zero CDN / external network calls and zero CSP violations
     expect(externalRequests).toEqual([]);
+    expect(cspErrors).toEqual([]);
+    expect(wasmContentType).toBe("application/wasm");
 
     // 2. Default DE checkout conversion drop renders with real pinned DuckDB values (~28.6%, -26.0%)
     await expect(page.getByTestId("primary-kpi")).toHaveText("28.6%");

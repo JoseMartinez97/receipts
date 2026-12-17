@@ -1,8 +1,12 @@
 import {
+  type AuditVerdictChoice,
   type BrowserDuckDbSession,
   buildClaimFromResult,
+  buildDailyChallenge,
   buildLiarTraps,
   compileSourceRowsSql,
+  type DailyChallengeRound,
+  type DailyChallengeSet,
   DEFAULT_DEMO_QUESTION,
   deserializeQueryStateFromParams,
   type GroupByDimension,
@@ -12,6 +16,7 @@ import {
   parseNaturalLanguageToAst,
   type QueryAST,
   type QueryExecutionResult,
+  type RoundEvaluation,
   type SqlRow,
   type StructuredClaim,
   serializeQueryStateToParams,
@@ -21,11 +26,18 @@ import {
   verifyClaim,
 } from "@receipts/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DailyAuditPanel } from "./components/DailyAuditPanel.js";
 import { InspectorPanel } from "./components/InspectorPanel.js";
 import { LiarModePanel } from "./components/LiarModePanel.js";
 import { PinnedBoard } from "./components/PinnedBoard.js";
 import { QuerySentence } from "./components/QuerySentence.js";
 import { ResultsView } from "./components/ResultsView.js";
+import {
+  type DailyProgressState,
+  getTodayUtcDateKey,
+  loadDailyProgress,
+  saveDailyProgress,
+} from "./daily-store.js";
 import { getBrowserDuckDbSession } from "./duckdb.js";
 import { formatMetricValue, toFiniteNumber } from "./format.js";
 import {
@@ -36,11 +48,14 @@ import {
   savePinnedReceipts,
 } from "./pinned.js";
 
+type AppMode = "explorer" | "daily" | "liar";
+
 const PRESET_QUESTIONS = [
   DEFAULT_DEMO_QUESTION,
-  "Compare desktop vs mobile conversion in Germany",
-  "Checkout conversion by market vs previous 30 days",
-  "Revenue by product line",
+  "Compare Stroll vs Alonso pace at 2024 British GP",
+  "Bortoleto average lap time using avg of race means in 2025",
+  "Compare Norris points in 2025 vs 2024",
+  "Pit stop duration by team in 2025",
 ] as const;
 
 function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: string } {
@@ -54,7 +69,7 @@ function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: 
   }
   const parsed = parseNaturalLanguageToAst(DEFAULT_DEMO_QUESTION);
   if (!parsed.ok) {
-    throw new Error("Default demo question failed to parse");
+    throw new Error("Default F1 demo question failed to parse");
   }
   return {
     ast: parsed.ast,
@@ -65,6 +80,7 @@ function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: 
 
 export function App() {
   const initial = useRef(getInitialState());
+  const [mode, setMode] = useState<AppMode>("explorer");
   const [ast, setAst] = useState<QueryAST>(initial.current.ast);
   const [surface, setSurface] = useState<UrlSurfaceMode>(initial.current.surface);
   const [question, setQuestion] = useState<string>(initial.current.question);
@@ -88,38 +104,56 @@ export function App() {
   const [pinnedReceipts, setPinnedReceipts] = useState<PinnedReceiptItem[]>(() =>
     loadPinnedReceipts(),
   );
-  const [liarMode, setLiarMode] = useState<boolean>(false);
+
+  // Liar Mode state
   const [liarTraps, setLiarTraps] = useState<LiarTrapFixture[]>([]);
   const [liarIndex, setLiarIndex] = useState<number>(0);
   const [liarVerification, setLiarVerification] = useState<VerificationResult | null>(null);
   const [liarResult, setLiarResult] = useState<QueryExecutionResult | null>(null);
   const [liarRevealed, setLiarRevealed] = useState<boolean>(false);
-  const [queryLoading, setQueryLoading] = useState<boolean>(true);
 
+  // Daily Challenge state
+  const [todayKey] = useState<string>(() => getTodayUtcDateKey());
+  const [dailyVariant, setDailyVariant] = useState<number>(0);
+  const [dailyChallenge, setDailyChallenge] = useState<DailyChallengeSet | null>(null);
+  const [dailyRoundIdx, setDailyRoundIdx] = useState<number>(0);
+  const [dailyVerifications, setDailyVerifications] = useState<Record<string, VerificationResult>>(
+    {},
+  );
+  const [dailyResults, setDailyResults] = useState<Record<string, QueryExecutionResult>>({});
+  const [dailyProgress, setDailyProgress] = useState<DailyProgressState>(() =>
+    loadDailyProgress(getTodayUtcDateKey()),
+  );
+  const [bonusProgress, setBonusProgress] = useState<DailyProgressState | null>(null);
+
+  const [queryLoading, setQueryLoading] = useState<boolean>(true);
   const promptInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync surface attribute for @receipts/tokens CSS variables
   useEffect(() => {
     document.documentElement.setAttribute("data-surface", surface);
   }, [surface]);
 
-  // Sync URL query params for instant sharing
   useEffect(() => {
     const params = serializeQueryStateToParams(ast, { surface, question });
     const nextUrl = `${window.location.pathname}?${params.toString()}`;
     window.history.replaceState(null, "", nextUrl);
   }, [ast, surface, question]);
 
-  // Persist pinned receipts to localStorage
   useEffect(() => {
     savePinnedReceipts(pinnedReceipts);
   }, [pinnedReceipts]);
 
-  const activeLiarTrap = liarTraps[liarIndex] ?? null;
-
-  // Build deterministic Liar Mode traps when entering Liar Mode
   useEffect(() => {
-    if (!liarMode || !session || liarTraps.length > 0) return;
+    saveDailyProgress(dailyProgress);
+  }, [dailyProgress]);
+
+  const activeLiarTrap = liarTraps[liarIndex] ?? null;
+  const activeDailyRound = dailyChallenge?.rounds[dailyRoundIdx] ?? null;
+  const activeDailyProgress = dailyVariant === 0 ? dailyProgress : (bonusProgress ?? dailyProgress);
+
+  // Load Liar Mode showcase traps when entering Liar Mode
+  useEffect(() => {
+    if (mode !== "liar" || !session || liarTraps.length > 0) return;
     let cancelled = false;
     void buildLiarTraps(session).then((traps) => {
       if (!cancelled) setLiarTraps(traps);
@@ -127,11 +161,11 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [liarMode, session, liarTraps.length]);
+  }, [mode, session, liarTraps.length]);
 
-  // Verify the active Liar Mode trap and sync Inspector rows
+  // Verify active Liar Mode trap and sync Inspector
   useEffect(() => {
-    if (!liarMode || !session || !activeLiarTrap) return;
+    if (mode !== "liar" || !session || !activeLiarTrap) return;
     let cancelled = false;
     void Promise.all([
       verifyClaim(activeLiarTrap.claim, session),
@@ -147,17 +181,77 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [liarMode, session, activeLiarTrap]);
+  }, [mode, session, activeLiarTrap]);
+
+  // Load Daily Challenge slate when entering Daily mode
+  useEffect(() => {
+    if (mode !== "daily" || !session) return;
+    let cancelled = false;
+    void buildDailyChallenge(session, todayKey, dailyVariant).then(async (challenge) => {
+      if (cancelled) return;
+      setDailyChallenge(challenge);
+      const verifiedPairs = await Promise.all(
+        challenge.rounds.map(async (r) => {
+          const [verif, res] = await Promise.all([
+            verifyClaim(r.claim, session),
+            session.queryAst(r.claim.ast),
+          ]);
+          return [r.roundId, verif, res] as const;
+        }),
+      );
+      if (cancelled) return;
+      const verMap: Record<string, VerificationResult> = {};
+      const resMap: Record<string, QueryExecutionResult> = {};
+      for (const [id, v, r] of verifiedPairs) {
+        verMap[id] = v;
+        resMap[id] = r;
+      }
+      setDailyVerifications(verMap);
+      setDailyResults(resMap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, session, todayKey, dailyVariant]);
+
+  // Sync Inspector rows on Daily round switch
+  useEffect(() => {
+    if (mode !== "daily" || !session || !activeDailyRound) return;
+    let cancelled = false;
+    void session.querySql(compileSourceRowsSql(activeDailyRound.claim.ast, 25)).then((sample) => {
+      if (cancelled) return;
+      setSourceRows(sample.rows);
+      setSourceRowsDurationMs(sample.durationMs);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, session, activeDailyRound]);
 
   const handlePinCurrentReceipt = useCallback(() => {
-    if (liarMode) {
+    if (mode === "liar") {
       if (!activeLiarTrap || !liarVerification) return;
       const item: PinnedReceiptItem = {
         pinId: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         pinnedAt: new Date().toISOString(),
         claim: activeLiarTrap.claim,
         verification: liarVerification,
-        cashierLabel: "Liar Analyst",
+        cashierLabel: "F1 Analyst",
+      };
+      setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
+      return;
+    }
+
+    if (mode === "daily") {
+      if (!activeDailyRound) return;
+      const ver = dailyVerifications[activeDailyRound.roundId];
+      if (!ver || !activeDailyProgress.guesses[activeDailyRound.roundId]) return;
+      const item: PinnedReceiptItem = {
+        pinId: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        pinnedAt: new Date().toISOString(),
+        claim: activeDailyRound.claim,
+        verification: ver,
+        cashierLabel: "F1 Analyst",
       };
       setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
       return;
@@ -165,8 +259,9 @@ export function App() {
 
     if (!activeClaim || !verification || !result) return;
     const firstRow = result.rows[0];
+    const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
     const currentHeadline =
-      ast.comparisonWindow && firstRow
+      isComparison && firstRow
         ? formatMetricValue(toFiniteNumber(firstRow["current_value"]), ast.metric)
         : undefined;
 
@@ -178,13 +273,23 @@ export function App() {
       ...(currentHeadline ? { currentHeadline } : {}),
     };
     setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
-  }, [liarMode, activeLiarTrap, liarVerification, activeClaim, verification, result, ast]);
+  }, [
+    mode,
+    activeLiarTrap,
+    liarVerification,
+    activeDailyRound,
+    dailyVerifications,
+    activeDailyProgress.guesses,
+    activeClaim,
+    verification,
+    result,
+    ast,
+  ]);
 
   function handleRemovePinned(pinId: string) {
     setPinnedReceipts((prev) => removePinnedReceipt(prev, pinId));
   }
 
-  // Keyboard shortcuts: `/` to focus NL prompt, `P` to tear & pin active receipt
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
@@ -227,9 +332,9 @@ export function App() {
     };
   }, []);
 
-  // Execute AST + Layer-2 lint + Simpson check + source rows sample
+  // Execute Explorer QueryAST
   useEffect(() => {
-    if (!session) return;
+    if (!session || mode !== "explorer") return;
     let cancelled = false;
     setQueryLoading(true);
     setEngineError(null);
@@ -277,7 +382,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [session, ast]);
+  }, [session, ast, mode]);
 
   function handleAskSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -309,6 +414,63 @@ export function App() {
     setAst((prev) => ({ ...prev, groupBy: [dimension] }));
   }
 
+  function handleDailyGuess(
+    round: DailyChallengeRound,
+    guess: AuditVerdictChoice,
+    evaluation: RoundEvaluation,
+  ) {
+    const updateProgress = (prev: DailyProgressState): DailyProgressState => {
+      const guesses = { ...prev.guesses, [round.roundId]: guess };
+      const evaluations = { ...prev.evaluations, [round.roundId]: evaluation };
+      const completedAll =
+        dailyChallenge !== null && Object.keys(evaluations).length === dailyChallenge.rounds.length;
+      const total = Object.values(evaluations).reduce((acc, ev) => acc + ev.scoreAwarded, 0);
+      const bumpStreak =
+        dailyVariant === 0 && completedAll && prev.lastCompletedDate !== todayKey
+          ? prev.streak + 1
+          : prev.streak;
+
+      return {
+        ...prev,
+        guesses,
+        evaluations,
+        streak: bumpStreak,
+        lastCompletedDate: dailyVariant === 0 && completedAll ? todayKey : prev.lastCompletedDate,
+        bestScore: Math.max(prev.bestScore, total),
+      };
+    };
+
+    if (dailyVariant === 0) {
+      setDailyProgress(updateProgress);
+    } else {
+      setBonusProgress((prev) =>
+        updateProgress(
+          prev ?? {
+            dateKey: `${todayKey}#b${dailyVariant}`,
+            streak: dailyProgress.streak,
+            lastCompletedDate: dailyProgress.lastCompletedDate,
+            bestScore: 0,
+            guesses: {},
+            evaluations: {},
+          },
+        ),
+      );
+    }
+  }
+
+  function handlePlayBonus() {
+    setDailyVariant((v) => v + 1);
+    setDailyRoundIdx(0);
+    setBonusProgress({
+      dateKey: `${todayKey}#b${dailyVariant + 1}`,
+      streak: dailyProgress.streak,
+      lastCompletedDate: dailyProgress.lastCompletedDate,
+      bestScore: 0,
+      guesses: {},
+      evaluations: {},
+    });
+  }
+
   async function handleCopyLink() {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -319,6 +481,24 @@ export function App() {
     setTimeout(() => setCopyLinkStatus("idle"), 2000);
   }
 
+  const inspectorAst =
+    mode === "liar" && activeLiarTrap
+      ? activeLiarTrap.claim.ast
+      : mode === "daily" && activeDailyRound
+        ? activeDailyRound.claim.ast
+        : ast;
+
+  const inspectorResult =
+    mode === "liar"
+      ? liarResult
+      : mode === "daily" && activeDailyRound
+        ? (dailyResults[activeDailyRound.roundId] ?? null)
+        : result;
+
+  const dailyDoneCount = dailyChallenge
+    ? dailyChallenge.rounds.filter((r) => Boolean(activeDailyProgress.guesses[r.roundId])).length
+    : Object.keys(dailyProgress.guesses).length;
+
   return (
     <div className="app-shell">
       <a href="#results" className="skip-link">
@@ -327,16 +507,46 @@ export function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-name">receipts</span>
-          <span className="brand-shop">Socarrat &amp; Co. · EU Checkout Analytics</span>
+          <span className="brand-shop">F1 Telemetry Audit · OpenF1 2023–25</span>
         </div>
 
         <div className="topbar-controls">
           <span className="engine-pill tabular" data-testid="engine-status">
             <span className={`status-dot ${initInfo ? "" : "status-dot--loading"}`} />
             {initInfo
-              ? `${initInfo.totalRows.toLocaleString("en-US")} rows · local WASM · ${initInfo.loadDurationMs.toFixed(0)} ms`
+              ? `${initInfo.cleanLaps.toLocaleString("en-US")} clean laps · local WASM · ${initInfo.loadDurationMs.toFixed(0)} ms`
               : "Loading DuckDB-WASM…"}
           </span>
+
+          <fieldset className="segmented" aria-label="Workspace mode">
+            <button
+              type="button"
+              aria-pressed={mode === "explorer"}
+              data-testid="mode-explorer-btn"
+              onClick={() => setMode("explorer")}
+            >
+              Explorer
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "daily"}
+              data-testid="mode-daily-btn"
+              onClick={() => setMode("daily")}
+            >
+              Daily Audit ({dailyDoneCount}/5)
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "liar"}
+              data-testid="liar-mode-toggle"
+              onClick={() => {
+                setMode(mode === "liar" ? "explorer" : "liar");
+                setLiarRevealed(false);
+              }}
+            >
+              Liar Mode
+            </button>
+          </fieldset>
 
           <fieldset className="segmented" aria-label="Surface density">
             <button
@@ -354,19 +564,6 @@ export function App() {
               Compact
             </button>
           </fieldset>
-
-          <button
-            type="button"
-            className={`btn ${liarMode ? "btn--liar-active" : ""}`}
-            aria-pressed={liarMode}
-            data-testid="liar-mode-toggle"
-            onClick={() => {
-              setLiarMode((v) => !v);
-              setLiarRevealed(false);
-            }}
-          >
-            Liar Mode {liarMode ? "ON" : "OFF"}
-          </button>
 
           <button
             type="button"
@@ -389,7 +586,29 @@ export function App() {
 
       <main className={`workspace ${inspectorOpen ? "workspace--with-inspector" : ""}`}>
         <div className="main-column">
-          {liarMode ? (
+          {mode === "daily" ? (
+            <div id="results" tabIndex={-1}>
+              <DailyAuditPanel
+                challenge={dailyChallenge}
+                progress={activeDailyProgress}
+                activeIndex={dailyRoundIdx}
+                verifications={dailyVerifications}
+                onSelectRound={setDailyRoundIdx}
+                onGuess={handleDailyGuess}
+                onPinRound={(round, ver) => {
+                  const item: PinnedReceiptItem = {
+                    pinId: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    pinnedAt: new Date().toISOString(),
+                    claim: round.claim,
+                    verification: ver,
+                    cashierLabel: "F1 Analyst",
+                  };
+                  setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
+                }}
+                onPlayBonus={handlePlayBonus}
+              />
+            </div>
+          ) : mode === "liar" ? (
             <div id="results" tabIndex={-1}>
               <LiarModePanel
                 trap={activeLiarTrap}
@@ -406,16 +625,14 @@ export function App() {
           ) : (
             <>
               <section className="card" aria-label="Natural language query">
-                <p className="card-label">
-                  Ask Socarrat &amp; Co. (Deterministic NL → AST · press /)
-                </p>
+                <p className="card-label">Ask F1 Telemetry (Deterministic NL → AST · press /)</p>
                 <form className="nl-form" onSubmit={handleAskSubmit}>
                   <input
                     ref={promptInputRef}
                     type="text"
                     className="nl-input"
-                    aria-label="Ask a question about Socarrat & Co. checkout data"
-                    placeholder="e.g. Why did checkout conversion drop in Germany?"
+                    aria-label="Ask a question about 2023–2025 F1 telemetry and results"
+                    placeholder="e.g. Compare Lawson vs Tsunoda pace at 2023 Dutch GP"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                   />
@@ -518,8 +735,8 @@ export function App() {
 
         {inspectorOpen && (
           <InspectorPanel
-            ast={liarMode && activeLiarTrap ? activeLiarTrap.claim.ast : ast}
-            result={liarMode ? liarResult : result}
+            ast={inspectorAst}
+            result={inspectorResult}
             sourceRows={sourceRows}
             sourceRowsDurationMs={sourceRowsDurationMs}
           />

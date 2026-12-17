@@ -1,4 +1,4 @@
-import { DATASET_WINDOWS } from "@receipts/engine";
+import { DEFAULT_F1_WINDOWS } from "@receipts/engine";
 import { describe, expect, it } from "vitest";
 import {
   addPinnedReceipt,
@@ -12,20 +12,20 @@ import {
 function makeItem(n: number): PinnedReceiptItem {
   return {
     pinId: `pin_${n}`,
-    pinnedAt: "2026-12-16T20:00:00Z",
+    pinnedAt: "2026-12-17T10:00:00Z",
     claim: {
       id: `c_${n}`,
-      title: `Claim ${n}`,
+      title: `F1 Claim ${n}`,
       ast: {
-        metric: "sessions",
+        metric: "gp_wins",
         method: "count",
-        window: DATASET_WINDOWS.current,
-        filters: [],
+        window: DEFAULT_F1_WINDOWS.season2025Full,
+        filters: [{ field: "driver_code", op: "eq", value: "NOR" }],
         groupBy: [],
       },
       claimedValue: n,
       unit: "count",
-      prose: `Sessions reached ${n}.`,
+      prose: `Lando Norris scored ${n} wins across Rounds 1–24 of 2025.`,
     },
     verification: {
       claimId: `c_${n}`,
@@ -33,7 +33,7 @@ function makeItem(n: number): PinnedReceiptItem {
       actualValue: n,
       claimedValue: n,
       issues: [],
-      sql: "SELECT COUNT(*) FROM checkout_sessions",
+      sql: "SELECT COUNT(*) FROM results",
     },
   };
 }
@@ -81,11 +81,11 @@ describe("pinned receipts store", () => {
     expect(loaded[0]?.pinId).toBe("pin_1");
   });
 
-  it("ignores legacy receipts:pinned:v1 entries", () => {
+  it("ignores legacy receipts:pinned:v2 entries", () => {
     const storage = makeMemoryStorage({
-      "receipts:pinned:v1": JSON.stringify([makeItem(1)]),
+      "receipts:pinned:v2": JSON.stringify([makeItem(1)]),
     });
-    expect(PINNED_STORAGE_KEY).toBe("receipts:pinned:v2");
+    expect(PINNED_STORAGE_KEY).toBe("receipts:pinned:v3");
     expect(loadPinnedReceipts(storage)).toEqual([]);
   });
 });

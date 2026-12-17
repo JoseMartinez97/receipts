@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("receipts browser path (local DuckDB-WASM)", () => {
-  test("loads local DuckDB-WASM without CDN calls, detects DE Simpson's paradox, and supports live edits + inspector + URL restore", async ({
+const ENGINE_READY_TEXT = "66,484 clean laps · local WASM";
+const NL_INPUT_LABEL = "Ask a question about 2023–2025 F1 telemetry and results";
+
+test.describe("receipts F1 browser path (local DuckDB-WASM)", () => {
+  test("loads F1 .csv.gz locally without CDN calls, detects LAW vs TSU Simpson's paradox, and restores URL state", async ({
     page,
   }) => {
     const externalRequests: string[] = [];
@@ -30,75 +33,71 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     expect(docResponse?.headers()["x-content-type-options"]).toBe("nosniff");
     expect(docResponse?.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
 
-    // 1. Local DuckDB-WASM boots and loads all 25,525 Socarrat & Co. rows
+    // 1. Local DuckDB-WASM boots and loads all 66,484 clean F1 laps
     const statusPill = page.getByTestId("engine-status");
-    await expect(statusPill).toContainText("25,525 rows · local WASM", { timeout: 20_000 });
+    await expect(statusPill).toContainText(ENGINE_READY_TEXT, { timeout: 20_000 });
 
-    // Zero CDN / external network calls and zero CSP violations
     expect(externalRequests).toEqual([]);
     expect(cspErrors).toEqual([]);
     expect(wasmContentType).toBe("application/wasm");
 
-    // 2. Default DE checkout conversion drop renders with real pinned DuckDB values (~28.6%, -26.0%)
-    await expect(page.getByTestId("primary-kpi")).toHaveText("28.6%");
-    await expect(page.getByTestId("primary-delta")).toContainText("-26.0%");
+    // 2. Default 2023 Dutch GP LAW vs TSU renders with live DuckDB values (80.266s, +0.126s)
+    await expect(page.getByTestId("primary-kpi")).toHaveText("80.266s");
+    await expect(page.getByTestId("primary-delta")).toContainText("+0.126s");
 
-    // 3. Layer-2 Simpson's paradox warning appears automatically on DE thermal receipt
+    // 3. Layer-2 Simpson's paradox caveat prints automatically on thermal receipt
     await expect(page.getByTestId("receipt-stamp")).toContainText("VERIFIED WITH CAVEATS");
     await expect(page.getByTestId("receipt-number")).toHaveText(/#[0-9A-F]{8}/);
     await expect(page.getByText(/SIMPSON_PARADOX/).first()).toBeVisible();
 
-    // 4. Click "Break down by device →" and verify both desktop & mobile improved while aggregate fell
-    await page.getByRole("button", { name: /Break down by device/ }).click();
-    await expect(page.getByRole("cell", { name: "desktop" })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "mobile" })).toBeVisible();
-    await expect(page).toHaveURL(/groupBy=device/);
+    // 4. Click "Break down by compound →" and verify both INTERMEDIATE and SOFT show LAW faster
+    await page.getByRole("button", { name: /Break down by compound/ }).click();
+    await expect(page.getByRole("cell", { name: "INTERMEDIATE" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "SOFT" })).toBeVisible();
+    await expect(page).toHaveURL(/groupBy=compound/);
 
     // 5. Inspector tabs: SQL, AST, and Source Rows
-    await expect(page.getByTestId("inspector-sql")).toContainText("FROM checkout_sessions");
-    await expect(page.getByTestId("inspector-sql")).toContainText("market = 'DE'");
+    await expect(page.getByTestId("inspector-sql")).toContainText("FROM laps");
+    await expect(page.getByTestId("inspector-sql")).toContainText("driver_code = 'LAW'");
 
     await page.getByRole("tab", { name: "AST" }).click();
-    await expect(page.getByTestId("inspector-ast")).toContainText(
-      '"metric": "checkout_conversion"',
-    );
+    await expect(page.getByTestId("inspector-ast")).toContainText('"metric": "avg_lap_time"');
 
     await page.getByRole("tab", { name: /Source Rows/ }).click();
     await expect(page.getByTestId("inspector-source-rows").locator("tbody tr")).toHaveCount(25);
 
-    // 6. Toggle Compact Mode and verify surface attribute + URL param
+    // 6. Toggle Compact Mode and verify attribute + URL param
     await page.getByRole("button", { name: "Compact" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-surface", "compact");
     await expect(page).toHaveURL(/surface=compact/);
 
-    // 7. Shareable URL restores exact state on fresh reload
+    // 7. Shareable URL restores exact F1 state on reload
     const sharedUrl = page.url();
     await page.goto(sharedUrl);
-    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+    await expect(page.getByTestId("engine-status")).toContainText(ENGINE_READY_TEXT, {
       timeout: 20_000,
     });
     await expect(page.locator("html")).toHaveAttribute("data-surface", "compact");
-    await expect(page.getByRole("cell", { name: "desktop" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "INTERMEDIATE" })).toBeVisible();
 
-    // 8. Natural-language query updates AST & results
-    const nlInput = page.getByLabel("Ask a question about Socarrat & Co. checkout data");
-    await nlInput.fill("Revenue by product line");
+    // 8. Natural-language F1 query updates AST & results
+    const nlInput = page.getByLabel(NL_INPUT_LABEL);
+    await nlInput.fill("Pit stop duration by team in 2025");
     await page.getByRole("button", { name: "Run query" }).click();
-    await expect(page.getByRole("cell", { name: "Burner Kit" })).toBeVisible();
-    await expect(page).toHaveURL(/metric=revenue_eur/);
+    await expect(page.getByRole("cell", { name: "McLaren" })).toBeVisible();
+    await expect(page).toHaveURL(/metric=avg_pit_lane_time/);
   });
 
-  test("keeps primary KPI above the fold at 800x600, wraps SQL without horizontal scroll, and clears q when editing sentence", async ({
+  test("keeps primary KPI and stamp above the fold at 800x600, wraps SQL, and clears q when editing sentence", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 800, height: 600 });
     await page.goto("/");
 
-    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+    await expect(page.getByTestId("engine-status")).toContainText(ENGINE_READY_TEXT, {
       timeout: 20_000,
     });
 
-    // Primary KPI AND receipt stamp must be visible at 800x600 without scrolling
     const kpiBox = await page.getByTestId("primary-kpi").boundingBox();
     expect(kpiBox).not.toBeNull();
     expect((kpiBox?.y ?? 9999) + (kpiBox?.height ?? 0)).toBeLessThanOrEqual(600);
@@ -107,11 +106,12 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     expect(stampBox).not.toBeNull();
     expect((stampBox?.y ?? 9999) + (stampBox?.height ?? 0)).toBeLessThanOrEqual(600);
 
-    // Switching to avg_of_ratios stamps REJECTED and strikes through the claimed value
-    await page.getByLabel("Aggregation method").selectOption("avg_of_ratios");
+    // Switching to avg_of_race_means stamps REJECTED and strikes through claimed value
+    await page.getByLabel("Race or round range").selectOption("FULL");
+    await page.getByLabel("Aggregation method").selectOption("avg_of_race_means");
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByTestId("primary-kpi")).toHaveClass(/receipt-value--rejected/);
-    await page.getByLabel("Aggregation method").selectOption("ratio_of_sums");
+    await page.getByLabel("Aggregation method").selectOption("weighted");
 
     // Inspector SQL wraps cleanly with no horizontal overflow
     const sqlHasOverflow = await page
@@ -119,15 +119,13 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
       .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(sqlHasOverflow).toBe(false);
 
-    // Editing the query sentence clears `q` from the URL and clears the NL input
-    await page.getByLabel("Market").selectOption("ES");
+    // Editing the query sentence clears q from URL and clears the NL input
+    await page.getByLabel("Driver", { exact: true }).selectOption("NOR");
     await expect(page).not.toHaveURL(/[?&]q=/);
-    await expect(page.getByLabel("Ask a question about Socarrat & Co. checkout data")).toHaveValue(
-      "",
-    );
+    await expect(page.getByLabel(NL_INPUT_LABEL)).toHaveValue("");
 
-    // Unrecognized NL input displays notice and does not render global conversion
-    const nlInput = page.getByLabel("Ask a question about Socarrat & Co. checkout data");
+    // Unrecognized NL input displays notice and does not render KPI
+    const nlInput = page.getByLabel(NL_INPUT_LABEL);
     await nlInput.fill("bananas");
     await page.getByRole("button", { name: "Run query" }).click();
     await expect(page.getByTestId("nl-unrecognized")).toBeVisible();
@@ -136,27 +134,23 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
 
   test("Tear & Pin via P shortcut persists across reload and removes cleanly", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+    await expect(page.getByTestId("engine-status")).toContainText(ENGINE_READY_TEXT, {
       timeout: 20_000,
     });
     await expect(page.getByTestId("receipt-stamp")).toContainText("VERIFIED WITH CAVEATS");
 
-    // Pressing P inside an input must NOT pin
-    const nlInput = page.getByLabel("Ask a question about Socarrat & Co. checkout data");
+    const nlInput = page.getByLabel(NL_INPUT_LABEL);
     await nlInput.focus();
     await page.keyboard.press("p");
     await expect(page.getByTestId("pinned-receipt")).toHaveCount(0);
 
-    // Blur input and press P -> pins active receipt
     await nlInput.blur();
     await page.keyboard.press("p");
     await expect(page.getByTestId("pinned-receipt")).toHaveCount(1);
 
-    // Reload preserves pinned receipt from localStorage
     await page.reload();
     await expect(page.getByTestId("pinned-receipt")).toHaveCount(1);
 
-    // Clicking Remove deletes it
     await page
       .getByTestId("pinned-receipt")
       .first()
@@ -165,18 +159,18 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await expect(page.getByTestId("pinned-receipt")).toHaveCount(0);
   });
 
-  test("Liar Mode cycles through all 4 analytical traps with expected stamps and reveal", async ({
+  test("Liar Mode cycles through all 4 real F1 traps with expected stamps and reveal", async ({
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+    await expect(page.getByTestId("engine-status")).toContainText(ENGINE_READY_TEXT, {
       timeout: 20_000,
     });
 
     await page.getByTestId("liar-mode-toggle").click();
     await expect(page.getByTestId("liar-panel")).toBeVisible();
 
-    // Trap 1: avg_of_ratios -> REJECTED with struck-through value distinct from Correct value
+    // Trap 1: avg_of_race_means -> REJECTED with distinct Correct value
     await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 1/4");
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("AVG_OF_RATIOS").first()).toBeVisible();
@@ -187,7 +181,7 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await page.getByTestId("reveal-trick-btn").click();
     await expect(page.getByTestId("liar-explanation")).toBeVisible();
 
-    // Trap 2: Simpson's paradox + false causal prose -> REJECTED (L3 CONTRADICTED_CAUSAL_PROSE)
+    // Trap 2: Simpson's paradox + false causal prose -> REJECTED
     await page.getByTestId("next-lie-btn").click();
     await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 2/4");
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
@@ -200,12 +194,43 @@ test.describe("receipts browser path (local DuckDB-WASM)", () => {
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("INCOMPARABLE_WINDOWS").first()).toBeVisible();
 
-    // Trap 4: Ungrounded prose number -> REJECTED, value NOT struck through, ungrounded token marked
+    // Trap 4: Ungrounded prose number ("14") -> REJECTED, headline NOT struck
     await page.getByTestId("next-lie-btn").click();
     await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 4/4");
     await expect(page.getByTestId("receipt-stamp")).toContainText("REJECTED");
     await expect(page.getByText("UNGROUNDED_PROSE_NUMBER").first()).toBeVisible();
     await expect(page.getByTestId("primary-kpi")).not.toHaveClass(/receipt-value--rejected/);
-    await expect(page.getByTestId("receipt-ungrounded-token")).toContainText("64%");
+    await expect(page.getByTestId("receipt-ungrounded-token")).toContainText("14");
+  });
+
+  test("Daily 5-Round Audit Game plays all 5 rounds, prints receipts, and renders post-race scorecard", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("engine-status")).toContainText(ENGINE_READY_TEXT, {
+      timeout: 20_000,
+    });
+
+    await page.getByTestId("mode-daily-btn").click();
+    await expect(page.getByTestId("daily-panel")).toBeVisible();
+    await expect(page.getByTestId("daily-analyst-quote")).toBeVisible();
+
+    for (let r = 1; r <= 5; r++) {
+      await expect(page.getByTestId("daily-score-stats")).toContainText(`Round ${r}/5`);
+      await page.getByTestId("verdict-verified").click();
+      await expect(page.getByTestId("daily-round-feedback")).toBeVisible();
+      await expect(page.getByTestId("receipt-stamp")).toBeVisible();
+      if (r < 5) {
+        await page.getByTestId("daily-next-btn").click();
+      }
+    }
+
+    await expect(page.getByTestId("daily-scorecard")).toBeVisible();
+    await expect(page.getByTestId("mode-daily-btn")).toContainText("Daily Audit (5/5)");
+
+    // Bonus slate deals a fresh 5-round set at 0/5 answered
+    await page.getByTestId("daily-bonus-btn").click();
+    await expect(page.getByTestId("daily-header-label")).toContainText("Bonus Audit Slate #1");
+    await expect(page.getByTestId("daily-score-stats")).toContainText("Round 1/5 · Score: 0/500");
   });
 });

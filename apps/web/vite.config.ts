@@ -3,6 +3,11 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  assetsInclude: ["**/*.csv.gz"],
+  build: {
+    // Keep connect-src 'self' strict: never inline small .csv.gz or worker assets as data: URIs.
+    assetsInlineLimit: 0,
+  },
   optimizeDeps: {
     exclude: ["@duckdb/duckdb-wasm"],
   },

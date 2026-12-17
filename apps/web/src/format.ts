@@ -1,4 +1,9 @@
-import type { MetricName, VerificationIssue } from "@receipts/engine";
+import {
+  F1_DRIVER_NAMES,
+  type MetricName,
+  PACE_METRICS,
+  type VerificationIssue,
+} from "@receipts/engine";
 
 export type ResultStatusLabel = "Verified" | "Verified with caveats" | "Rejected";
 
@@ -9,49 +14,33 @@ export function getResultStatusLabel(issues: readonly VerificationIssue[]): Resu
 }
 
 export const METRIC_LABELS: Record<MetricName, string> = {
-  checkout_conversion: "checkout conversion",
-  shipping_rate: "shipping step rate",
-  payment_rate: "payment step rate",
-  revenue_eur: "revenue",
-  orders: "completed orders",
-  sessions: "checkout sessions",
+  avg_lap_time: "average green-flag lap time",
+  avg_pit_lane_time: "average pit-lane time",
+  points_total: "championship points",
+  points_per_round: "points per round",
+  gp_wins: "Grand Prix wins",
+  gp_podiums: "Grand Prix podiums",
+  clean_laps: "clean racing laps",
 };
 
-export const MARKET_LABELS: Record<string, string> = {
-  DE: "Germany (DE)",
-  ES: "Spain (ES)",
-  FR: "France (FR)",
-  IT: "Italy (IT)",
-  NL: "Netherlands (NL)",
-  BE: "Belgium (BE)",
-  AT: "Austria (AT)",
-  PT: "Portugal (PT)",
-  SE: "Sweden (SE)",
-  PL: "Poland (PL)",
-};
-
-export const PRODUCT_LABELS: Record<string, string> = {
-  polished_steel: "Polished Steel",
-  enameled: "Enameled",
-  burner_kit: "Burner Kit",
-  accessories: "Accessories",
-};
+export function formatDriverLabel(code: string): string {
+  const name = F1_DRIVER_NAMES[code];
+  return name ? `${code} · ${name}` : code;
+}
 
 export function formatMetricValue(value: number | null, metric: MetricName): string {
   if (value === null || !Number.isFinite(value)) return "—";
   switch (metric) {
-    case "checkout_conversion":
-    case "shipping_rate":
-    case "payment_rate":
-      return `${(value * 100).toFixed(1)}%`;
-    case "revenue_eur":
-      return new Intl.NumberFormat("en-IE", {
-        style: "currency",
-        currency: "EUR",
-        maximumFractionDigits: 0,
-      }).format(value);
-    case "orders":
-    case "sessions":
+    case "avg_lap_time":
+    case "avg_pit_lane_time":
+      return `${value.toFixed(3)}s`;
+    case "points_total":
+      return `${Number.isInteger(value) ? String(value) : value.toFixed(1)} pts`;
+    case "points_per_round":
+      return `${value.toFixed(2)} pts/rd`;
+    case "gp_wins":
+    case "gp_podiums":
+    case "clean_laps":
       return new Intl.NumberFormat("en-US").format(Math.round(value));
   }
 }
@@ -66,21 +55,10 @@ export function formatRelativeDelta(value: number | null): string {
 export function formatAbsoluteDelta(value: number | null, metric: MetricName): string {
   if (value === null || !Number.isFinite(value)) return "—";
   const sign = value > 0 ? "+" : "";
-  switch (metric) {
-    case "checkout_conversion":
-    case "shipping_rate":
-    case "payment_rate":
-      return `${sign}${(value * 100).toFixed(1)} pp`;
-    case "revenue_eur":
-      return `${sign}${new Intl.NumberFormat("en-IE", {
-        style: "currency",
-        currency: "EUR",
-        maximumFractionDigits: 0,
-      }).format(value)}`;
-    case "orders":
-    case "sessions":
-      return `${sign}${new Intl.NumberFormat("en-US").format(Math.round(value))}`;
-  }
+  if (PACE_METRICS.has(metric)) return `${sign}${value.toFixed(3)}s`;
+  if (metric === "points_total") return `${sign}${value.toFixed(1)} pts`;
+  if (metric === "points_per_round") return `${sign}${value.toFixed(2)} pts/rd`;
+  return `${sign}${new Intl.NumberFormat("en-US").format(Math.round(value))}`;
 }
 
 export function toFiniteNumber(value: string | number | boolean | null | undefined): number | null {

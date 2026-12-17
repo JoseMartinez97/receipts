@@ -21,7 +21,7 @@ export function LiarModePanel({
   if (!trap || !verification) {
     return (
       <section className="card" aria-busy="true">
-        <p className="card-label">Loading Liar Mode trap…</p>
+        <p className="card-label">Loading F1 Liar Mode trap…</p>
       </section>
     );
   }
@@ -30,9 +30,12 @@ export function LiarModePanel({
     <section className="liar-stage" aria-label="Liar Mode" data-testid="liar-panel">
       <div className="card liar-banner">
         <div className="liar-header">
-          <p className="card-label" style={{ margin: 0 }} data-testid="liar-trap-label">
-            Liar Mode · {trap.label}
-          </p>
+          <div>
+            <p className="card-label" style={{ margin: 0 }} data-testid="liar-trap-label">
+              Liar Mode · {trap.label}
+            </p>
+            <p className="liar-context">{trap.contextTag}</p>
+          </div>
           <div className="liar-actions">
             <button
               type="button"
@@ -69,7 +72,7 @@ export function LiarModePanel({
         <Receipt
           claim={trap.claim}
           verification={verification}
-          cashierLabel="Liar Analyst"
+          cashierLabel="F1 Analyst"
           actionSlot={
             onPin ? (
               <button type="button" className="btn" data-testid="tear-pin-btn" onClick={onPin}>

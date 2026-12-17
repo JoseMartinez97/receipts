@@ -1,19 +1,18 @@
-import type {
-  GroupByDimension,
-  QueryAST,
-  QueryExecutionResult,
-  StructuredClaim,
-  VerificationIssue,
-  VerificationResult,
+import {
+  F1_DRIVER_NAMES,
+  type GroupByDimension,
+  type QueryAST,
+  type QueryExecutionResult,
+  type StructuredClaim,
+  type VerificationIssue,
+  type VerificationResult,
 } from "@receipts/engine";
 import {
   formatAbsoluteDelta,
   formatMetricValue,
   formatRelativeDelta,
   getResultStatusLabel,
-  MARKET_LABELS,
   METRIC_LABELS,
-  PRODUCT_LABELS,
   toFiniteNumber,
 } from "../format.js";
 import { Receipt } from "./Receipt.js";
@@ -31,8 +30,11 @@ interface ResultsViewProps {
 }
 
 function formatDimensionCell(dimension: GroupByDimension, raw: string): string {
-  if (dimension === "market") return MARKET_LABELS[raw] ?? raw;
-  if (dimension === "product_line") return PRODUCT_LABELS[raw] ?? raw;
+  if (dimension === "driver_code") {
+    const full = F1_DRIVER_NAMES[raw];
+    return full ? `${raw} · ${full}` : raw;
+  }
+  if (dimension === "round_number") return `Round ${raw}`;
   return raw;
 }
 
@@ -48,7 +50,7 @@ export function ResultsView({
   receiptActionSlot,
 }: ResultsViewProps) {
   const groupDim = ast.groupBy[0];
-  const isComparison = Boolean(ast.comparisonWindow);
+  const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
 
   if (error) {
     return (
@@ -73,7 +75,6 @@ export function ResultsView({
 
   const firstRow = result.rows[0];
 
-  // Scalar query -> thermal Receipt
   if (!groupDim && claim && verification && firstRow) {
     const currentHeadline = isComparison
       ? formatMetricValue(toFiniteNumber(firstRow["current_value"]), ast.metric)
@@ -101,7 +102,7 @@ export function ResultsView({
         {statusLabel} · {METRIC_LABELS[ast.metric]} · {result.durationMs.toFixed(1)} ms
       </p>
 
-      {groupDim ? (
+      {groupDim && result.rows.length > 0 ? (
         <div className="table-wrap">
           <table className="data-table">
             <caption>
@@ -129,7 +130,7 @@ export function ResultsView({
                   </th>
                 )}
                 <th scope="col" className="num">
-                  Sessions
+                  Sample
                 </th>
               </tr>
             </thead>
@@ -139,7 +140,7 @@ export function ResultsView({
                 const deltaRel = toFiniteNumber(row["delta_rel"]);
                 const deltaAbs = toFiniteNumber(row["delta_abs"]);
                 const deltaClass =
-                  deltaRel === null ? "" : deltaRel < 0 ? "delta-text--down" : "delta-text--up";
+                  deltaRel === null ? "" : deltaRel < 0 ? "delta-text--up" : "delta-text--down";
 
                 return (
                   <tr key={dimVal}>
@@ -167,8 +168,9 @@ export function ResultsView({
                     )}
                     <td className="num">
                       {new Intl.NumberFormat("en-US").format(
-                        toFiniteNumber(isComparison ? row["current_sessions"] : row["sessions"]) ??
-                          0,
+                        toFiniteNumber(
+                          isComparison ? row["current_sample"] : row["sample_count"],
+                        ) ?? 0,
                       )}
                     </td>
                   </tr>

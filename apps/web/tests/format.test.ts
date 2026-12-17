@@ -1,4 +1,4 @@
-import { DATASET_WINDOWS, lintAstMethodology } from "@receipts/engine";
+import { DEFAULT_F1_WINDOWS, lintAstMethodology, QueryASTSchema } from "@receipts/engine";
 import { describe, expect, it } from "vitest";
 import {
   formatAbsoluteDelta,
@@ -7,22 +7,23 @@ import {
   getResultStatusLabel,
 } from "../src/format.js";
 
-describe("@receipts/web formatters", () => {
-  it("formats ratio, eur, and count metrics", () => {
-    expect(formatMetricValue(0.286, "checkout_conversion")).toBe("28.6%");
-    expect(formatMetricValue(12345.6, "revenue_eur")).toContain("12,346");
-    expect(formatMetricValue(3142, "sessions")).toBe("3,142");
-    expect(formatMetricValue(null, "checkout_conversion")).toBe("—");
+describe("@receipts/web F1 formatters", () => {
+  it("formats lap times, championship points, points per round, and counts", () => {
+    expect(formatMetricValue(88.16, "avg_lap_time")).toBe("88.160s");
+    expect(formatMetricValue(423, "points_total")).toBe("423 pts");
+    expect(formatMetricValue(17.625, "points_per_round")).toBe("17.63 pts/rd");
+    expect(formatMetricValue(66484, "clean_laps")).toBe("66,484");
+    expect(formatMetricValue(null, "avg_lap_time")).toBe("—");
   });
 
   it("formats signed relative and absolute deltas", () => {
-    expect(formatRelativeDelta(-0.26)).toBe("-26.0%");
+    expect(formatRelativeDelta(-0.353)).toBe("-35.3%");
     expect(formatRelativeDelta(0.052)).toBe("+5.2%");
-    expect(formatAbsoluteDelta(-0.101, "checkout_conversion")).toBe("-10.1 pp");
-    expect(formatAbsoluteDelta(0.042, "checkout_conversion")).toBe("+4.2 pp");
+    expect(formatAbsoluteDelta(-0.534, "avg_lap_time")).toBe("-0.534s");
+    expect(formatAbsoluteDelta(0.126, "avg_lap_time")).toBe("+0.126s");
   });
 
-  it("derives result status heading from verification issues and never marks avg_of_ratios as Verified", () => {
+  it("derives result status heading from verification issues and never marks avg_of_race_means as Verified", () => {
     expect(getResultStatusLabel([])).toBe("Verified");
 
     expect(
@@ -31,20 +32,20 @@ describe("@receipts/web formatters", () => {
           layer: 2,
           code: "SIMPSON_PARADOX",
           severity: "warning",
-          message: "By device: aggregate dropped while every segment rose.",
+          message: "By compound: aggregate slowed while every subgroup was faster.",
         },
       ]),
     ).toBe("Verified with caveats");
 
-    const avgOfRatiosIssues = lintAstMethodology({
-      metric: "checkout_conversion",
-      method: "avg_of_ratios",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
+    const ast = QueryASTSchema.parse({
+      metric: "avg_lap_time",
+      method: "avg_of_race_means",
+      window: DEFAULT_F1_WINDOWS.season2025Full,
+      filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
       groupBy: [],
     });
 
-    const label = getResultStatusLabel(avgOfRatiosIssues);
+    const label = getResultStatusLabel(lintAstMethodology(ast));
     expect(label).toBe("Rejected");
     expect(label).not.toContain("Verified");
   });

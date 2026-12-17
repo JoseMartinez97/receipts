@@ -1,6 +1,5 @@
 import type {
   ClaimUnit,
-  FilterField,
   GroupByDimension,
   StructuredClaim,
   VerificationIssue,
@@ -23,18 +22,20 @@ export interface ReceiptProps {
 
 function formatClaimValue(value: number, unit: ClaimUnit): string {
   switch (unit) {
-    case "ratio":
-      return `${(value * 100).toFixed(1)}%`;
+    case "seconds":
+      return `${value.toFixed(3)}s`;
+    case "points":
+      return `${Number.isInteger(value) ? String(value) : value.toFixed(1)} pts`;
+    case "points_per_round":
+      return `${value.toFixed(2)} pts/rd`;
     case "relative_delta": {
       const pct = value * 100;
       return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
     }
     case "absolute_delta": {
-      const pp = value * 100;
-      return `${pp > 0 ? "+" : ""}${pp.toFixed(1)} pp`;
+      const sign = value > 0 ? "+" : "";
+      return `${sign}${value.toFixed(3)}s`;
     }
-    case "eur":
-      return `€${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     case "count":
       return Math.round(value).toLocaleString("en-US");
   }
@@ -62,10 +63,10 @@ function layerStatus(
   return { symbol: "✓", tone: "ok", codes: [] };
 }
 
-function extractSimpsonDimension(issue: VerificationIssue): FilterField | null {
+function extractSimpsonDimension(issue: VerificationIssue): GroupByDimension | null {
   if (issue.code !== "SIMPSON_PARADOX") return null;
-  const match = /^By (device|market|product_line):/.exec(issue.message);
-  return (match?.[1] as FilterField | undefined) ?? null;
+  const match = /^By (compound|weather):/.exec(issue.message);
+  return (match?.[1] as GroupByDimension | undefined) ?? null;
 }
 
 function extractUngroundedTokens(issues: readonly VerificationIssue[]): string[] {
@@ -75,11 +76,6 @@ function extractUngroundedTokens(issues: readonly VerificationIssue[]): string[]
     const quoted = /^"([^"]+)"/.exec(issue.message);
     if (quoted?.[1]) {
       tokens.push(quoted[1]);
-      continue;
-    }
-    const dateMatch = /mentions (\d{4}-\d{2}-\d{2})/.exec(issue.message);
-    if (dateMatch?.[1]) {
-      tokens.push(dateMatch[1]);
     }
   }
   return [...new Set(tokens)];
@@ -88,7 +84,7 @@ function extractUngroundedTokens(issues: readonly VerificationIssue[]): string[]
 function renderAnnotatedProse(prose: string, ungroundedTokens: readonly string[]): React.ReactNode {
   if (ungroundedTokens.length === 0) return prose;
   const escaped = ungroundedTokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(`(${escaped.join("|")})(%)?`, "g");
+  const re = new RegExp(`(?<![A-Za-z])(${escaped.join("|")})(%)?`, "g");
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
 
@@ -175,7 +171,7 @@ export function Receipt({
       aria-label={`Receipt #${receiptNo}: ${statusLabel}`}
     >
       <header className="receipt-head">
-        <span className="receipt-shop">SOCARRAT &amp; CO. · RECEIPT</span>
+        <span className="receipt-shop">PIT WALL TELEMETRY · RECEIPT</span>
         <span className="receipt-meta tabular" data-testid="receipt-number">
           #{receiptNo}
           {durationMs !== undefined ? ` · ${durationMs.toFixed(1)}ms` : ""}
@@ -207,7 +203,7 @@ export function Receipt({
               </span>
               {currentHeadline && (
                 <span
-                  className={`receipt-delta ${claim.claimedValue < 0 ? "delta-text--down" : "delta-text--up"}`}
+                  className={`receipt-delta ${claim.claimedValue < 0 ? "delta-text--up" : "delta-text--down"}`}
                   data-testid="primary-delta"
                 >
                   {claimedFormatted}
@@ -273,7 +269,7 @@ export function Receipt({
       )}
 
       <footer className="receipt-footnote">
-        Cashier: {cashierLabel} · Audited: DuckDB-WASM · Thanks for not trusting blindly.
+        Cashier: {cashierLabel} · Audited: DuckDB-WASM · Data: OpenF1 2023–25 (CC BY-NC-SA 4.0)
       </footer>
     </article>
   );

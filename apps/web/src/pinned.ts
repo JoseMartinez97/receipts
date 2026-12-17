@@ -6,7 +6,7 @@ import {
 } from "@receipts/engine";
 import { z } from "zod";
 
-export const PINNED_STORAGE_KEY = "receipts:pinned:v2";
+export const PINNED_STORAGE_KEY = "receipts:pinned:v3";
 export const MAX_PINNED_RECEIPTS = 6;
 
 export interface PinnedReceiptItem {
@@ -108,6 +108,6 @@ export function savePinnedReceipts(
   try {
     storage.setItem(PINNED_STORAGE_KEY, JSON.stringify(items.slice(0, MAX_PINNED_RECEIPTS)));
   } catch {
-    // Storage quota or private browsing restriction — fail silently
+    // Ignore storage quota or private browsing failures cleanly
   }
 }

@@ -242,4 +242,42 @@ describe("verifyClaim — three-layer verification against real DuckDB", () => {
     expect(noSegments.status).toBe("verified");
     expect(noSegments.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
   });
+
+  it.each([
+    "as desktop's share of sessions dropped",
+    "as desktop traffic fell",
+    "because the device mix shifted and mobile volume grew",
+  ])("Layer 3 does not read honest mix-shift prose as a causal claim: %s", async (tail) => {
+    const result = await verifyClaim(
+      {
+        id: "de-mix-shift",
+        title: "DE conversion drop",
+        ast: deDropAst,
+        claimedValue: trueDeltaRel,
+        unit: "relative_delta",
+        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days ${tail}.`,
+      },
+      session,
+    );
+    expect(result.status).toBe("verified");
+    expect(result.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
+  });
+
+  it("names contradicted segments in plain English", async () => {
+    const result = await verifyClaim(
+      {
+        id: "de-bad-causal-message",
+        title: "DE conversion drop",
+        ast: deDropAst,
+        claimedValue: trueDeltaRel,
+        unit: "relative_delta",
+        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days because desktop and mobile both got worse.`,
+      },
+      session,
+    );
+    const causal = result.issues.find((i) => i.code === "CONTRADICTED_CAUSAL_PROSE");
+    expect(causal?.message).toBe(
+      "The text claims desktop and mobile worsened, but the data shows desktop and mobile actually improved.",
+    );
+  });
 });

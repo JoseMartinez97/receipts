@@ -201,8 +201,19 @@ const SEGMENT_SYNONYMS: Record<string, RegExp> = {
 
 const DOWNWARD_RE = /\b(fell|dropped|got worse|worsened|declined|decreased|slumped)\b/i;
 const UPWARD_RE = /\b(rose|improved|grew|increased|climbed|rebounded)\b/i;
+/**
+ * Clauses about traffic volume or mix ("desktop's share of sessions dropped",
+ * "mobile traffic rose") describe how many sessions a segment had, not how
+ * well it converted, so they are never read as a claim about the segment's rate.
+ */
+const VOLUME_RE = /\b(share|traffic|sessions?|visits?|volume|mix)\b/i;
 const CLAUSE_SPLIT_RE =
   /[.!?;,]+|\b(?:because|even though|although|though|while|whereas|but|yet)\b/i;
+
+function joinWithAnd(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
 
 function segmentMatchesClause(segment: string, clause: string): boolean {
   const re = SEGMENT_SYNONYMS[segment];
@@ -230,6 +241,7 @@ function checkCausalProse(
 
   for (const finding of simpsonFindings) {
     for (const clause of clauses) {
+      if (VOLUME_RE.test(clause)) continue;
       const hasDown = DOWNWARD_RE.test(clause);
       const hasUp = UPWARD_RE.test(clause);
       if (hasDown === hasUp) continue; // neither or ambiguous
@@ -243,7 +255,7 @@ function checkCausalProse(
       );
 
       if (contradicted.length > 0) {
-        const names = contradicted.map((s) => s.segment).join(", ");
+        const names = joinWithAnd(contradicted.map((s) => s.segment));
         const key = `${finding.dimension}:${names}:${claimedDir}`;
         if (seen.has(key)) continue;
         seen.add(key);

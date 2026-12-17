@@ -319,6 +319,9 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a href="#results" className="skip-link">
+        Skip to results
+      </a>
       <header className="topbar">
         <div className="brand">
           <span className="brand-name">receipts</span>
@@ -385,17 +388,19 @@ export function App() {
       <main className={`workspace ${inspectorOpen ? "workspace--with-inspector" : ""}`}>
         <div className="main-column">
           {liarMode ? (
-            <LiarModePanel
-              trap={activeLiarTrap}
-              verification={liarVerification}
-              revealed={liarRevealed}
-              onReveal={() => setLiarRevealed(true)}
-              onNext={() => {
-                setLiarRevealed(false);
-                setLiarIndex((i) => (liarTraps.length > 0 ? (i + 1) % liarTraps.length : 0));
-              }}
-              onPin={handlePinCurrentReceipt}
-            />
+            <div id="results" tabIndex={-1}>
+              <LiarModePanel
+                trap={activeLiarTrap}
+                verification={liarVerification}
+                revealed={liarRevealed}
+                onReveal={() => setLiarRevealed(true)}
+                onNext={() => {
+                  setLiarRevealed(false);
+                  setLiarIndex((i) => (liarTraps.length > 0 ? (i + 1) % liarTraps.length : 0));
+                }}
+                onPin={handlePinCurrentReceipt}
+              />
+            </div>
           ) : (
             <>
               <section className="card" aria-label="Natural language query">
@@ -467,27 +472,29 @@ export function App() {
               />
 
               {!nlNotice && (
-                <ResultsView
-                  ast={ast}
-                  result={result}
-                  claim={activeClaim}
-                  verification={verification}
-                  issues={issues}
-                  loading={queryLoading}
-                  error={engineError}
-                  onBreakDownBy={handleBreakDownBy}
-                  receiptActionSlot={
-                    <button
-                      type="button"
-                      className="btn"
-                      data-testid="tear-pin-btn"
-                      onClick={handlePinCurrentReceipt}
-                      title="Tear off and pin to evidence board (shortcut: P)"
-                    >
-                      Tear &amp; pin <kbd className="kbd">P</kbd>
-                    </button>
-                  }
-                />
+                <div id="results" tabIndex={-1}>
+                  <ResultsView
+                    ast={ast}
+                    result={result}
+                    claim={activeClaim}
+                    verification={verification}
+                    issues={issues}
+                    loading={queryLoading}
+                    error={engineError}
+                    onBreakDownBy={handleBreakDownBy}
+                    receiptActionSlot={
+                      <button
+                        type="button"
+                        className="btn"
+                        data-testid="tear-pin-btn"
+                        onClick={handlePinCurrentReceipt}
+                        title="Tear off and pin to evidence board (shortcut: P)"
+                      >
+                        Tear &amp; pin <kbd className="kbd">P</kbd>
+                      </button>
+                    }
+                  />
+                </div>
               )}
             </>
           )}

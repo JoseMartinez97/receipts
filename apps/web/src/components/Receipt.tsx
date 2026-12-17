@@ -238,8 +238,9 @@ export function Receipt({
       <div className="receipt-footer-row">
         <div
           className={`receipt-stamp ${stampClass}`}
-          role="status"
-          aria-live="polite"
+          role={compact ? undefined : "status"}
+          aria-live={compact ? undefined : "polite"}
+          aria-atomic={compact ? undefined : true}
           data-testid="receipt-stamp"
         >
           <span aria-hidden="true">{stampSymbol}</span> {statusLabel.toUpperCase()}

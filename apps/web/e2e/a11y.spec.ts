@@ -60,4 +60,96 @@ test.describe("accessibility audit (axe-core WCAG 2.1 AA)", () => {
     await expect(page.getByTestId("liar-explanation")).toBeVisible();
     await expectNoSeriousA11yViolations(page, "Liar Mode with trick revealed");
   });
+
+  test("full keyboard-only flow via Tab/Enter without mouse and single aria-live stamp", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+
+    async function tabUntilFocused(matcher: () => Promise<boolean>, maxTabs = 40) {
+      for (let i = 0; i < maxTabs; i++) {
+        await page.keyboard.press("Tab");
+        if (await matcher()) return;
+      }
+      throw new Error("Target element was not reached via Tab");
+    }
+
+    // 1. First Tab hits the "Skip to results" link
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to results" })).toBeFocused();
+
+    // 2. Tab to NL input, then editable sentence Market select
+    await tabUntilFocused(() =>
+      page
+        .getByLabel("Ask a question about Socarrat & Co. checkout data")
+        .evaluate((el) => el === document.activeElement),
+    );
+    await tabUntilFocused(() =>
+      page.getByLabel("Market").evaluate((el) => el === document.activeElement),
+    );
+
+    // 3. Reload cleanly and Tab to Liar Mode toggle, activate with Enter
+    await page.goto("/");
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+
+    await tabUntilFocused(() =>
+      page.getByTestId("liar-mode-toggle").evaluate((el) => el === document.activeElement),
+    );
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("liar-panel")).toBeVisible();
+
+    // 4. Tab to "Reveal the trick" and activate with Enter
+    await tabUntilFocused(() =>
+      page.getByTestId("reveal-trick-btn").evaluate((el) => el === document.activeElement),
+    );
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("liar-explanation")).toBeVisible();
+
+    // 5. Tab to "Next lie" and activate with Enter
+    await tabUntilFocused(() =>
+      page.getByTestId("next-lie-btn").evaluate((el) => el === document.activeElement),
+    );
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 2/4");
+
+    // 6. Tab to "Tear & pin" and activate with Enter
+    await tabUntilFocused(() =>
+      page.getByTestId("tear-pin-btn").evaluate((el) => el === document.activeElement),
+    );
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pinned-receipt")).toHaveCount(1);
+
+    // Only ONE aria-live="polite" receipt stamp exists (pinned receipts do not duplicate announcements)
+    await expect(page.locator('[data-testid="receipt-stamp"][aria-live="polite"]')).toHaveCount(1);
+
+    // 7. Tab to "Remove" on the pinned receipt and activate with Enter
+    await tabUntilFocused(() =>
+      page
+        .getByTestId("pinned-receipt")
+        .first()
+        .getByRole("button", { name: /Remove/ })
+        .evaluate((el) => el === document.activeElement),
+    );
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pinned-receipt")).toHaveCount(0);
+  });
+
+  test("disables tear-off animation when prefers-reduced-motion is reduce", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
+      timeout: 20_000,
+    });
+
+    await page.getByTestId("tear-pin-btn").click();
+    const pinned = page.getByTestId("pinned-receipt").first();
+    await expect(pinned).toBeVisible();
+    const animName = await pinned.evaluate((el) => getComputedStyle(el).animationName);
+    expect(animName).toBe("none");
+  });
 });

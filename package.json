@@ -16,11 +16,13 @@
     "test:e2e": "pnpm --filter @receipts/web test:e2e",
     "build": "pnpm -r build",
     "preview:prod": "node scripts/preview-prod.mjs",
+    "lhci": "lhci autorun",
     "bench": "pnpm --filter @receipts/engine bench",
     "eval": "pnpm --filter @receipts/engine eval"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.0",
+    "@lhci/cli": "^0.17.0",
     "@types/node": "^22.15.0",
     "tsx": "^4.20.0",
     "typescript": "^5.8.0",

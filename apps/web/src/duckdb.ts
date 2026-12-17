@@ -1,14 +1,16 @@
 import type * as duckdb from "@duckdb/duckdb-wasm";
 import ehWorker from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
-import mvpWorker from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
 import duckdbWasmEh from "@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url";
-import duckdbWasmMvp from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
 import { type BrowserDuckDbSession, createBrowserDuckDbSession } from "@receipts/engine";
 
+/**
+ * Ships only the WebAssembly Exception Handling (EH) bundle — supported by
+ * current Chromium, Firefox, and WebKit — avoiding the 39.4 MB legacy MVP bundle.
+ */
 const LOCAL_BUNDLES: duckdb.DuckDBBundles = {
   mvp: {
-    mainModule: duckdbWasmMvp,
-    mainWorker: mvpWorker,
+    mainModule: duckdbWasmEh,
+    mainWorker: ehWorker,
   },
   eh: {
     mainModule: duckdbWasmEh,

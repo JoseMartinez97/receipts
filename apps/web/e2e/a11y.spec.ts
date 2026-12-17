@@ -63,7 +63,10 @@ test.describe("accessibility audit (axe-core WCAG 2.1 AA)", () => {
 
   test("full keyboard-only flow via Tab/Enter without mouse and single aria-live stamp", async ({
     page,
+    browserName,
   }) => {
+    // On macOS WebKit, Option+Tab (Alt+Tab) moves focus through links and buttons.
+    const tabKey = browserName === "webkit" ? "Alt+Tab" : "Tab";
     await page.goto("/");
     await expect(page.getByTestId("engine-status")).toContainText("25,525 rows · local WASM", {
       timeout: 20_000,
@@ -71,14 +74,14 @@ test.describe("accessibility audit (axe-core WCAG 2.1 AA)", () => {
 
     async function tabUntilFocused(matcher: () => Promise<boolean>, maxTabs = 40) {
       for (let i = 0; i < maxTabs; i++) {
-        await page.keyboard.press("Tab");
+        await page.keyboard.press(tabKey);
         if (await matcher()) return;
       }
       throw new Error("Target element was not reached via Tab");
     }
 
     // 1. First Tab hits the "Skip to results" link
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabKey);
     await expect(page.getByRole("link", { name: "Skip to results" })).toBeFocused();
 
     // 2. Tab to NL input, then editable sentence Market select

@@ -949,11 +949,11 @@ select {
     gap: 6px;
   }
 
-  .topbar .btn,
-  .topbar .segmented button,
   .btn,
   .inspector-tab,
-  .chip {
+  .chip,
+  .topbar .btn,
+  .topbar .segmented button {
     min-height: 44px;
     min-width: 44px;
     padding: 8px 12px;

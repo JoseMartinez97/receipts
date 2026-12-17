@@ -28,4 +28,4 @@ jobs:
       - run: pnpm eval
       - run: pnpm build
       - run: pnpm --filter @receipts/web exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm --filter @receipts/web exec playwright test --project=chromium

@@ -932,3 +932,83 @@ select {
     font-size: 22px;
   }
 }
+
+.mobile-inspector-toggle-wrap {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    position: static;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .topbar-controls {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .topbar .btn,
+  .topbar .segmented button,
+  .btn,
+  .inspector-tab,
+  .chip {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 12px;
+    font-size: 13px;
+    justify-content: center;
+  }
+
+  .engine-pill {
+    width: 100%;
+    justify-content: center;
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .nl-form {
+    flex-direction: column;
+  }
+
+  .nl-input {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .sentence-select {
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  .sentence-toggle {
+    min-height: 44px;
+  }
+
+  .receipt-paper {
+    max-width: 100%;
+    width: 100%;
+    padding: 14px;
+  }
+
+  .inspector {
+    position: static;
+  }
+
+  .inspector-body {
+    max-height: none;
+  }
+
+  .mobile-inspector-toggle-wrap {
+    display: block;
+  }
+
+  .mobile-inspector-toggle {
+    width: 100%;
+  }
+
+  .pinned-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

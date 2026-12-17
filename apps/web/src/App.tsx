@@ -70,7 +70,9 @@ export function App() {
   const [question, setQuestion] = useState<string>(initial.current.question);
   const [nlNotice, setNlNotice] = useState<string | null>(null);
   const [nlWarning, setNlWarning] = useState<string | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(
+    () => typeof window === "undefined" || window.innerWidth > 640,
+  );
   const [copyLinkStatus, setCopyLinkStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const [session, setSession] = useState<BrowserDuckDbSession | null>(null);
@@ -500,6 +502,18 @@ export function App() {
           )}
 
           <PinnedBoard items={pinnedReceipts} onRemove={handleRemovePinned} />
+
+          <div className="mobile-inspector-toggle-wrap">
+            <button
+              type="button"
+              className="btn mobile-inspector-toggle"
+              data-testid="mobile-inspector-toggle"
+              aria-expanded={inspectorOpen}
+              onClick={() => setInspectorOpen((v) => !v)}
+            >
+              {inspectorOpen ? "Hide SQL & AST Inspector" : "Show SQL & AST Inspector"}
+            </button>
+          </div>
         </div>
 
         {inspectorOpen && (

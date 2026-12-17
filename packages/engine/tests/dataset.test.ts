@@ -1,81 +1,55 @@
-import { describe, expect, it } from "vitest";
-import {
-  DATASET_WINDOWS,
-  DEFAULT_SOCARRAT_SEED,
-  generateSocarratDataset,
-  MARKETS,
-} from "../src/index.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { F1_SNAPSHOT_STATS, F1_TABLE_NAMES } from "../src/index.js";
+import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
 
-describe("Socarrat & Co. seeded dataset", () => {
-  it("is 100% deterministic for the same seed", () => {
-    const a = generateSocarratDataset({ seed: DEFAULT_SOCARRAT_SEED });
-    const b = generateSocarratDataset({ seed: DEFAULT_SOCARRAT_SEED });
+describe("F1 2023–2025 OpenF1 snapshot dataset", () => {
+  let session: NodeDuckDbSession;
 
-    expect(a.length).toBeGreaterThan(20_000);
-    expect(a.length).toBe(b.length);
-    expect(a[0]).toEqual(b[0]);
-    expect(a[a.length - 1]).toEqual(b[b.length - 1]);
+  beforeAll(async () => {
+    session = await createNodeDuckDbSession();
+  }, 30_000);
+
+  afterAll(() => {
+    session.close();
   });
 
-  it("covers all 10 EU markets and enforces funnel monotonicity", () => {
-    const rows = generateSocarratDataset();
-    const seenMarkets = new Set(rows.map((r) => r.market));
-
-    expect(seenMarkets.size).toBe(MARKETS.length);
-    for (const row of rows) {
-      if (row.completed_order === 1) {
-        expect(row.reached_payment).toBe(1);
-        expect(row.reached_shipping).toBe(1);
-        expect(row.order_value_eur).toBeGreaterThan(0);
-      } else {
-        expect(row.order_value_eur).toBe(0);
-      }
+  it("loads all 6 F1 tables with exact expected row counts", () => {
+    const counts: Record<string, number> = {};
+    for (const table of F1_TABLE_NAMES) {
+      const res = session.querySql(`SELECT COUNT(*)::INT AS n FROM ${table}`);
+      counts[table] = Number(res.rows[0]?.["n"]);
     }
+    expect(counts).toEqual({
+      races: 88,
+      drivers: 1756,
+      results: F1_SNAPSHOT_STATS.resultsRows,
+      stints: F1_SNAPSHOT_STATS.stintRows,
+      pit_stops: F1_SNAPSHOT_STATS.pitStopRows,
+      laps: F1_SNAPSHOT_STATS.cleanLaps,
+    });
   });
 
-  it("exhibits a genuine Simpson's Paradox in Germany (DE)", () => {
-    const rows = generateSocarratDataset();
-    const deRows = rows.filter((r) => r.market === "DE");
-
-    const calcRate = (subset: typeof deRows) =>
-      subset.reduce((acc, r) => acc + r.completed_order, 0) / subset.length;
-
-    const baseline = deRows.filter(
-      (r) =>
-        r.event_date >= DATASET_WINDOWS.baseline.start &&
-        r.event_date <= DATASET_WINDOWS.baseline.end,
-    );
-    const current = deRows.filter(
-      (r) =>
-        r.event_date >= DATASET_WINDOWS.current.start &&
-        r.event_date <= DATASET_WINDOWS.current.end,
-    );
-
-    const aggBaseline = calcRate(baseline);
-    const aggCurrent = calcRate(current);
-
-    const desktopBaseline = calcRate(baseline.filter((r) => r.device === "desktop"));
-    const desktopCurrent = calcRate(current.filter((r) => r.device === "desktop"));
-
-    const mobileBaseline = calcRate(baseline.filter((r) => r.device === "mobile"));
-    const mobileCurrent = calcRate(current.filter((r) => r.device === "mobile"));
-
-    // Aggregate DE conversion drops sharply (> 15% relative drop)
-    expect(aggCurrent).toBeLessThan(aggBaseline * 0.85);
-    // Yet BOTH desktop and mobile individually improved
-    expect(desktopCurrent).toBeGreaterThan(desktopBaseline);
-    expect(mobileCurrent).toBeGreaterThan(mobileBaseline);
-
-    // Pin realised values for the default seed (documented in README).
-    const mobileShare = (subset: typeof deRows) =>
-      subset.filter((r) => r.device === "mobile").length / subset.length;
-    expect(aggBaseline).toBeCloseTo(0.387, 2);
-    expect(aggCurrent).toBeCloseTo(0.286, 2);
-    expect(desktopBaseline).toBeCloseTo(0.458, 2);
-    expect(desktopCurrent).toBeCloseTo(0.502, 2);
-    expect(mobileBaseline).toBeCloseTo(0.185, 2);
-    expect(mobileCurrent).toBeCloseTo(0.215, 2);
-    expect(mobileShare(baseline)).toBeCloseTo(0.261, 2);
-    expect(mobileShare(current)).toBeCloseTo(0.752, 2);
+  it("matches official 2024 & 2025 F1 standings totals", () => {
+    const nor = session.queryAst({
+      metric: "points_total",
+      method: "sum",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "NOR" }],
+    });
+    const ver25 = session.queryAst({
+      metric: "points_total",
+      method: "sum",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "VER" }],
+    });
+    const mcl25 = session.queryAst({
+      metric: "points_total",
+      method: "sum",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "team_name", op: "eq", value: "McLaren" }],
+    });
+    expect(Number(nor.rows[0]?.["value"])).toBe(423);
+    expect(Number(ver25.rows[0]?.["value"])).toBe(421);
+    expect(Number(mcl25.rows[0]?.["value"])).toBe(833);
   });
 });

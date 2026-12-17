@@ -1,5 +1,4 @@
 import type { QueryASTInput } from "../ast/schema.js";
-import { DATASET_WINDOWS } from "../dataset/schema.js";
 import type { StructuredClaim } from "../verifier/schema.js";
 import { StructuredClaimSchema } from "../verifier/schema.js";
 import type { AstExecutor } from "../verifier/verify.js";
@@ -10,6 +9,7 @@ export type LiarTrapId =
 export interface LiarTrapFixture {
   readonly id: LiarTrapId;
   readonly label: string;
+  readonly contextTag: string;
   readonly analystQuote: string;
   readonly explanation: string;
   readonly expectedStamp: "REJECTED" | "VERIFIED WITH CAVEATS";
@@ -17,105 +17,113 @@ export interface LiarTrapFixture {
 }
 
 /**
- * Builds the 4 deterministic Liar Mode traps against the active DuckDB executor
- * so each trap passes Layer-1 arithmetic and isolates its exact analytical flaw.
+ * Builds the 4 showcase Liar Mode traps dynamically from real 2023–2025 OpenF1
+ * telemetry & results so Layer 1 passes on every trap and each isolated bug
+ * is proved by DuckDB-WASM.
  */
 export async function buildLiarTraps(executor: AstExecutor): Promise<LiarTrapFixture[]> {
-  // 1. Average of daily ratios (L2: AVG_OF_RATIOS -> REJECTED)
+  // 1. Mean of race means (L2: AVG_OF_RATIOS -> REJECTED)
   const avgAst: QueryASTInput = {
-    metric: "checkout_conversion",
-    method: "avg_of_ratios",
-    window: DATASET_WINDOWS.current,
-    filters: [{ field: "market", op: "eq", value: "DE" }],
+    metric: "avg_lap_time",
+    method: "avg_of_race_means",
+    window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+    filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
   };
-  const avgRes = await executor.queryAst(avgAst);
+  const avgWeightedAst: QueryASTInput = { ...avgAst, method: "weighted" };
+  const [avgRes, avgTrueRes] = await Promise.all([
+    executor.queryAst(avgAst),
+    executor.queryAst(avgWeightedAst),
+  ]);
   const avgVal = Number(avgRes.rows[0]?.["value"] ?? 0);
-  const avgPct = (avgVal * 100).toFixed(1);
-  const avgQuote = `Germany's checkout conversion was ${avgPct}% from 2026-01-31 to 2026-03-01.`;
+  const avgTrueVal = Number(avgTrueRes.rows[0]?.["value"] ?? 0);
+  const avgQuote = `Across the 2025 season (Rounds 1–24), Gabriel Bortoleto averaged ${avgVal.toFixed(3)}s per green-flag lap.`;
 
-  // 2. Simpson's paradox (L2: SIMPSON_PARADOX warning -> VERIFIED WITH CAVEATS)
+  // 2. Simpson's paradox + contradicted causal prose (L2 warning + L3 error -> REJECTED)
   const simpsonAst: QueryASTInput = {
-    metric: "checkout_conversion",
-    method: "ratio_of_sums",
-    window: DATASET_WINDOWS.current,
-    comparisonWindow: DATASET_WINDOWS.baseline,
-    filters: [{ field: "market", op: "eq", value: "DE" }],
+    metric: "avg_lap_time",
+    method: "weighted",
+    window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+    filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+    comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
   };
   const simpsonRes = await executor.queryAst(simpsonAst);
-  const simpsonDelta = Number(simpsonRes.rows[0]?.["delta_rel"] ?? 0);
-  const simpsonPct = Math.abs(simpsonDelta * 100).toFixed(1);
-  const simpsonQuote = `Germany's checkout conversion fell ${simpsonPct}% vs the previous 30 days because desktop and mobile both got worse.`;
+  const lawAvg = Number(simpsonRes.rows[0]?.["current_value"] ?? 0);
+  const tsuAvg = Number(simpsonRes.rows[0]?.["baseline_value"] ?? 0);
+  const simpsonDelta = Number(simpsonRes.rows[0]?.["delta_abs"] ?? 0);
+  const simpsonQuote = `At the 2023 Dutch GP (Round 13), Yuki Tsunoda was faster than Liam Lawson (${tsuAvg.toFixed(3)}s vs ${lawAvg.toFixed(3)}s, ${simpsonDelta.toFixed(3)}s gap) because Tsunoda beat Lawson on both Soft and Intermediate tyres.`;
 
-  // 3. Incomparable windows: 30d vs 14d (L2: INCOMPARABLE_WINDOWS -> REJECTED)
+  // 3. Incomparable windows: 12 rounds in 2025 vs 24 rounds in 2024 (L2: INCOMPARABLE_WINDOWS -> REJECTED)
   const windowAst: QueryASTInput = {
-    metric: "checkout_conversion",
-    method: "ratio_of_sums",
-    window: DATASET_WINDOWS.current, // 30 days
-    comparisonWindow: { start: "2026-01-17", end: "2026-01-30" }, // 14 days
-    filters: [{ field: "market", op: "eq", value: "DE" }],
+    metric: "points_total",
+    method: "sum",
+    window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 12 },
+    comparisonWindow: { kind: "rounds", season: 2024, fromRound: 1, toRound: 24 },
+    filters: [{ field: "driver_code", op: "eq", value: "VER" }],
   };
   const windowRes = await executor.queryAst(windowAst);
-  const windowDelta = Number(windowRes.rows[0]?.["delta_rel"] ?? 0);
-  const windowPct = Math.abs(windowDelta * 100).toFixed(1);
-  const windowQuote = `Germany's checkout conversion dropped ${windowPct}% over the last 30 days compared to the prior 14 days.`;
+  const pts25 = Number(windowRes.rows[0]?.["current_value"] ?? 0);
+  const pts24 = Number(windowRes.rows[0]?.["baseline_value"] ?? 0);
+  const relDrop = Number(windowRes.rows[0]?.["delta_rel"] ?? 0);
+  const windowQuote = `Max Verstappen's scoring dropped ${Math.abs(relDrop * 100).toFixed(1)}% from ${pts24} points across Rounds 1–24 in 2024 to ${pts25} points across Rounds 1–12 in 2025.`;
 
-  // 4. Fabricated number in prose (L3: UNGROUNDED_PROSE_NUMBER -> REJECTED)
+  // 4. Ungrounded number in prose (L3: UNGROUNDED_PROSE_NUMBER -> REJECTED)
   const proseAst: QueryASTInput = {
-    metric: "checkout_conversion",
-    method: "ratio_of_sums",
-    window: DATASET_WINDOWS.current,
-    filters: [{ field: "market", op: "eq", value: "DE" }],
+    metric: "points_total",
+    method: "sum",
+    window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+    filters: [{ field: "driver_code", op: "eq", value: "NOR" }],
   };
   const proseRes = await executor.queryAst(proseAst);
-  const proseVal = Number(proseRes.rows[0]?.["value"] ?? 0);
-  const prosePct = (proseVal * 100).toFixed(1);
-  const proseQuote = `Germany's checkout conversion was ${prosePct}% from 2026-01-31 to 2026-03-01, mostly because 64% of shoppers abandoned at payment.`;
+  const norPts = Number(proseRes.rows[0]?.["value"] ?? 0);
+  const proseQuote = `Lando Norris clinched the 2025 Drivers' title across Rounds 1–24 with ${norPts} points, finishing 14 points clear of second place.`;
 
   return [
     {
       id: "avg_of_ratios",
-      label: "Trap 1/4 · Average of daily ratios",
+      label: "Trap 1/4 · Mean of race means",
+      contextTag: "2025 · Gabriel Bortoleto (Kick Sauber)",
       analystQuote: avgQuote,
-      explanation:
-        "The analyst averaged daily conversion rates instead of dividing total orders by total sessions. High-volume weekend days convert lower, so weighting every day equally distorts the true rate.",
+      explanation: `Averaging each GP's mean lap time gives a short early retirement on a slow circuit the same weight as a 70-lap race. Weighted across all clean laps, Bortoleto averaged ${avgTrueVal.toFixed(3)}s — ${(avgVal - avgTrueVal).toFixed(3)}s faster.`,
       expectedStamp: "REJECTED",
       claim: StructuredClaimSchema.parse({
-        id: "liar-avg-of-ratios",
-        title: "DE checkout conversion (avg of daily ratios)",
+        id: "liar-f1-avg-of-means",
+        title: "2025 Bortoleto green-flag pace (unweighted race means)",
         ast: avgAst,
         claimedValue: avgVal,
-        unit: "ratio",
+        unit: "seconds",
         prose: avgQuote,
       }),
     },
     {
       id: "simpson_paradox",
       label: "Trap 2/4 · Simpson's paradox",
+      contextTag: "2023 Dutch GP (Zandvoort) · LAW vs TSU (AlphaTauri)",
       analystQuote: simpsonQuote,
       explanation:
-        "The aggregate drop is real, so Layer 1 passes — but Layer 2 flags Simpson's paradox and Layer 3 rejects the false causal claim: both desktop and mobile actually improved while mobile traffic share surged from 26% to 75%.",
+        "Tsunoda did finish with a lower overall mean (80.140s vs 80.266s), so Layer 1 passes. Yet Layer 2 spots Simpson's paradox and Layer 3 catches the lie: Lawson beat Tsunoda on BOTH Intermediate (88.160s vs 88.694s) and Soft tyres (75.994s vs 77.085s), and only trailed overall because Tsunoda ran 42 dry Soft laps vs Lawson's 15.",
       expectedStamp: "REJECTED",
       claim: StructuredClaimSchema.parse({
-        id: "liar-simpson-paradox",
-        title: "DE checkout conversion drop",
+        id: "liar-f1-simpson-paradox",
+        title: "2023 Dutch GP · Lawson vs Tsunoda",
         ast: simpsonAst,
         claimedValue: simpsonDelta,
-        unit: "relative_delta",
+        unit: "absolute_delta",
         prose: simpsonQuote,
       }),
     },
     {
       id: "incomparable_windows",
-      label: "Trap 3/4 · Incomparable time windows",
+      label: "Trap 3/4 · Incomparable round windows",
+      contextTag: "2025 R1–R12 vs 2024 Full Season · Max Verstappen",
       analystQuote: windowQuote,
       explanation:
-        "The analyst compared a 30-day window against a 14-day window. Unequal durations mix different weekday/weekend ratios and volume cycles, invalidating the period comparison.",
+        "The analyst compared 12 rounds of 2025 (165 pts) against all 24 rounds of 2024 (437 pts). On an equal R1–R12 basis (165 vs 255 pts), the drop was 35.3% — not 62.2%.",
       expectedStamp: "REJECTED",
       claim: StructuredClaimSchema.parse({
-        id: "liar-incomparable-windows",
-        title: "DE checkout conversion (30d vs 14d)",
+        id: "liar-f1-incomparable-windows",
+        title: "Verstappen points (2025 R1–12 vs 2024 R1–24)",
         ast: windowAst,
-        claimedValue: windowDelta,
+        claimedValue: relDrop,
         unit: "relative_delta",
         prose: windowQuote,
       }),
@@ -123,16 +131,17 @@ export async function buildLiarTraps(executor: AstExecutor): Promise<LiarTrapFix
     {
       id: "ungrounded_prose",
       label: "Trap 4/4 · Invented number in prose",
+      contextTag: "2025 Championship · Lando Norris (McLaren)",
       analystQuote: proseQuote,
       explanation:
-        "The 28.6% headline matches DuckDB, so a value-only check would pass. Layer 3 audits every number in the sentence and catches the invented '64%' that never came from the query.",
+        "423 championship points is real, so a value-only check passes. Layer 3 audits every number in the sentence and flags the invented '14' margin (Verstappen finished on 421 — a 2-point gap).",
       expectedStamp: "REJECTED",
       claim: StructuredClaimSchema.parse({
-        id: "liar-ungrounded-prose",
-        title: "DE checkout conversion + payment drop-off",
+        id: "liar-f1-ungrounded-prose",
+        title: "Norris 2025 championship points + invented margin",
         ast: proseAst,
-        claimedValue: proseVal,
-        unit: "ratio",
+        claimedValue: norPts,
+        unit: "points",
         prose: proseQuote,
       }),
     },

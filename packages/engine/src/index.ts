@@ -1,7 +1,12 @@
-export { type CompiledQuery, compileAstToSql, compileSourceRowsSql } from "./ast/compiler.js";
 export {
-  type DateWindow,
-  DateWindowSchema,
+  type CompiledQuery,
+  compileAstToSql,
+  compileSourceRowsSql,
+  type F1TableRef,
+} from "./ast/compiler.js";
+export {
+  DEFAULT_F1_WINDOWS,
+  type F1Window,
   type FilterField,
   FilterFieldSchema,
   type FilterPredicate,
@@ -12,11 +17,16 @@ export {
   MetricMethodSchema,
   type MetricName,
   MetricNameSchema,
+  type OrderBy,
+  OrderBySchema,
+  PACE_METRICS,
   type QueryAST,
   type QueryASTInput,
   QueryASTSchema,
-  RATIO_METRICS,
-  windowLengthDays,
+  type RoundsWindow,
+  roundsWindowLength,
+  type StintWindow,
+  TIMING_METRICS,
   windowsOverlap,
 } from "./ast/schema.js";
 export {
@@ -25,22 +35,38 @@ export {
   serializeQueryStateToParams,
   type UrlSurfaceMode,
 } from "./ast/url.js";
-export { createPrng } from "./dataset/prng.js";
 export {
-  type CheckoutSessionRow,
-  DATASET_WINDOWS,
-  DEVICES,
-  type DeviceType,
-  MARKETS,
-  type MarketCode,
-  PRODUCT_LINES,
-  type ProductLine,
-} from "./dataset/schema.js";
+  F1_CIRCUITS,
+  F1_COMPOUNDS,
+  F1_DRIVER_CODES,
+  F1_DRIVER_NAMES,
+  F1_DRIVERS,
+  F1_RACES,
+  F1_ROUNDS_BY_SEASON,
+  F1_SEASONS,
+  F1_SESSION_NAMES,
+  F1_SNAPSHOT_STATS,
+  F1_TEAMS,
+  F1_WEATHER_CONDITIONS,
+  type F1Compound,
+  type F1DriverMeta,
+  type F1RaceMeta,
+  type F1Season,
+  type F1SessionName,
+  type F1Team,
+  type F1WeatherCondition,
+  findF1Race,
+} from "./dataset/f1.js";
 export {
-  DEFAULT_SOCARRAT_SEED,
-  type GenerateDatasetOptions,
-  generateSocarratDataset,
-} from "./dataset/socarrat.js";
+  type AuditVerdictChoice,
+  buildDailyChallenge,
+  classifyVerificationResult,
+  type DailyChallengeRound,
+  type DailyChallengeSet,
+  evaluateAuditGuess,
+  formatDailyShareSummary,
+  type RoundEvaluation,
+} from "./game/daily.js";
 export {
   buildLiarTraps,
   type LiarTrapFixture,
@@ -51,10 +77,11 @@ export {
   type NLParseResult,
   parseNaturalLanguageToAst,
 } from "./nl/parser.js";
-export { buildClaimFromResult } from "./verifier/claim-builder.js";
+export { buildClaimFromResult, unitForScalar } from "./verifier/claim-builder.js";
 export {
   detectSimpsonParadox,
   lintAstMethodology,
+  lintStintSampleDisparity,
   type SubgroupDelta,
 } from "./verifier/lint.js";
 export {
@@ -85,8 +112,11 @@ export type {
   SqlRow,
 } from "./worker/protocol.js";
 export {
-  CHECKOUT_SESSIONS_SCHEMA,
-  CREATE_CHECKOUT_SESSIONS_SQL,
-  formatSocarratCsv,
+  buildCreateF1TableSql,
+  F1_TABLE_NAMES,
+  F1_TABLE_SCHEMAS,
+  type F1TableName,
+  isGzipBytes,
   normalizeCellValue,
+  registeredFileName,
 } from "./worker/shared.js";

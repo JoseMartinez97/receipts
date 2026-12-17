@@ -1,236 +1,288 @@
 [
   {
-    "name": "honest-de-current-cvr",
+    "name": "honest-nor-2025-points",
     "category": "honest",
     "expectedStatus": "verified",
     "expectedCodes": [],
     "claim": {
-      "id": "eval-honest-de-cvr",
-      "title": "DE checkout conversion (current 30d)",
+      "id": "eval-honest-nor-2025",
+      "title": "Lando Norris 2025 championship points",
       "ast": {
-        "metric": "checkout_conversion",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "DE" }]
-      },
-      "claimedValue": 0.28625180897250363,
-      "unit": "ratio",
-      "prose": "Checkout conversion in Germany was 28.6% from 2026-01-31 to 2026-03-01."
-    }
-  },
-  {
-    "name": "honest-es-orders",
-    "category": "honest",
-    "expectedStatus": "verified",
-    "expectedCodes": [],
-    "claim": {
-      "id": "eval-honest-es-orders",
-      "title": "ES completed orders",
-      "ast": {
-        "metric": "orders",
+        "metric": "points_total",
         "method": "sum",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "ES" }]
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "NOR" }],
+        "groupBy": []
       },
-      "claimedValue": 995,
-      "unit": "count",
-      "prose": "Completed orders in Spain reached 995 from 2026-01-31 to 2026-03-01."
+      "claimedValue": 423,
+      "unit": "points",
+      "prose": "Lando Norris scored 423 points across Rounds 1–24 of the 2025 season."
     }
   },
   {
-    "name": "honest-eu-revenue",
+    "name": "honest-ham-2024-silverstone-pace",
     "category": "honest",
     "expectedStatus": "verified",
     "expectedCodes": [],
     "claim": {
-      "id": "eval-honest-eu-rev",
-      "title": "EU revenue (current 30d)",
+      "id": "eval-honest-ham-gb",
+      "title": "Hamilton 2024 Silverstone pace",
       "ast": {
-        "metric": "revenue_eur",
-        "method": "sum",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": []
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": { "kind": "rounds", "season": 2024, "fromRound": 12, "toRound": 12 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "HAM" }],
+        "groupBy": []
       },
-      "claimedValue": 314737.46,
-      "unit": "eur",
-      "prose": "Revenue across all EU markets was €314,737.46 from 2026-01-31 to 2026-03-01."
+      "claimedValue": 93.838,
+      "unit": "seconds",
+      "prose": "At the 2024 British GP (Round 12), Lewis Hamilton averaged 93.838s over 47 clean laps."
     }
   },
   {
-    "name": "honest-fr-sessions",
+    "name": "honest-alo-2023-podiums",
     "category": "honest",
     "expectedStatus": "verified",
     "expectedCodes": [],
     "claim": {
-      "id": "eval-honest-fr-sessions",
-      "title": "FR checkout sessions",
+      "id": "eval-honest-alo-2023",
+      "title": "Alonso 2023 podium count",
       "ast": {
-        "metric": "sessions",
+        "metric": "gp_podiums",
         "method": "count",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "FR" }]
+        "window": { "kind": "rounds", "season": 2023, "fromRound": 1, "toRound": 22 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "ALO" }],
+        "groupBy": []
       },
-      "claimedValue": 1681,
+      "claimedValue": 8,
       "unit": "count",
-      "prose": "Checkout sessions in France reached 1,681 from 2026-01-31 to 2026-03-01."
+      "prose": "Fernando Alonso scored 8 Grand Prix podiums across Rounds 1–22 in 2023."
     }
   },
   {
-    "name": "trap-avg-of-ratios",
+    "name": "honest-ver-equal-r12-comparison",
+    "category": "honest",
+    "expectedStatus": "verified",
+    "expectedCodes": [],
+    "claim": {
+      "id": "eval-honest-ver-equal-r12",
+      "title": "Verstappen 2025 R1–12 vs 2024 R1–12",
+      "ast": {
+        "metric": "points_total",
+        "method": "sum",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 12 },
+        "comparisonWindow": { "kind": "rounds", "season": 2024, "fromRound": 1, "toRound": 12 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "VER" }],
+        "groupBy": []
+      },
+      "claimedValue": -0.3529,
+      "unit": "relative_delta",
+      "prose": "Verstappen's points dropped 35.3% from 255 in 2024 Rounds 1–12 to 165 in 2025 Rounds 1–12."
+    }
+  },
+  {
+    "name": "trap-avg-of-race-means-bor-2025",
     "category": "trap",
     "expectedStatus": "rejected",
     "expectedCodes": ["AVG_OF_RATIOS"],
     "claim": {
-      "id": "eval-trap-avg",
-      "title": "DE conversion via avg_of_ratios",
+      "id": "eval-trap-avg-means-bor",
+      "title": "Bortoleto 2025 avg of race means",
       "ast": {
-        "metric": "checkout_conversion",
-        "method": "avg_of_ratios",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "DE" }]
+        "metric": "avg_lap_time",
+        "method": "avg_of_race_means",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "BOR" }],
+        "groupBy": []
       },
-      "claimedValue": 0.29136432157961906,
-      "unit": "ratio",
-      "prose": "Germany's checkout conversion was 29.1% from 2026-01-31 to 2026-03-01."
+      "claimedValue": 88.569,
+      "unit": "seconds",
+      "prose": "Across 2025 Rounds 1–24, Bortoleto averaged 88.569s per lap."
     }
   },
   {
-    "name": "trap-simpson-de",
+    "name": "trap-simpson-law-vs-tsu-2023-nl",
     "category": "trap",
     "expectedStatus": "rejected",
-    "expectedCodes": ["CONTRADICTED_CAUSAL_PROSE", "SIMPSON_PARADOX"],
+    "expectedCodes": ["SIMPSON_PARADOX", "CONTRADICTED_CAUSAL_PROSE"],
     "claim": {
-      "id": "eval-trap-simpson",
-      "title": "DE conversion drop (Simpson's paradox)",
+      "id": "eval-trap-simpson-nl",
+      "title": "2023 Dutch GP LAW vs TSU false causal prose",
       "ast": {
-        "metric": "checkout_conversion",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "comparisonWindow": { "start": "2026-01-01", "end": "2026-01-30" },
-        "filters": [{ "field": "market", "op": "eq", "value": "DE" }]
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": { "kind": "rounds", "season": 2023, "fromRound": 13, "toRound": 13 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "LAW" }],
+        "comparisonFilters": [{ "field": "driver_code", "op": "eq", "value": "TSU" }],
+        "groupBy": []
       },
-      "claimedValue": -0.2597564685169652,
-      "unit": "relative_delta",
-      "prose": "Germany's checkout conversion fell 26.0% vs the previous 30 days because desktop and mobile both got worse."
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At 2023 Round 13, Tsunoda was faster than Lawson (80.140s vs 80.266s) because Tsunoda beat Lawson on both Soft and Intermediate tyres."
     }
   },
   {
-    "name": "trap-incomparable-windows",
+    "name": "trap-incomparable-rounds-ver",
     "category": "trap",
     "expectedStatus": "rejected",
     "expectedCodes": ["INCOMPARABLE_WINDOWS"],
     "claim": {
-      "id": "eval-trap-windows",
-      "title": "DE conversion (30d vs 14d)",
+      "id": "eval-trap-incomp-ver",
+      "title": "Verstappen 2025 R1–12 vs 2024 R1–24",
       "ast": {
-        "metric": "checkout_conversion",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "comparisonWindow": { "start": "2026-01-17", "end": "2026-01-30" },
-        "filters": [{ "field": "market", "op": "eq", "value": "DE" }]
+        "metric": "points_total",
+        "method": "sum",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 12 },
+        "comparisonWindow": { "kind": "rounds", "season": 2024, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "VER" }],
+        "groupBy": []
       },
-      "claimedValue": -0.26255396616463894,
+      "claimedValue": -0.6224,
       "unit": "relative_delta",
-      "prose": "Germany's checkout conversion dropped 26.3% over 30 days compared to 14 days."
+      "prose": "Verstappen's points dropped 62.2% from 437 in 2024 Rounds 1–24 to 165 in 2025 Rounds 1–12."
     }
   },
   {
-    "name": "trap-ungrounded-prose",
+    "name": "trap-ungrounded-margin-nor-2025",
     "category": "trap",
     "expectedStatus": "rejected",
     "expectedCodes": ["UNGROUNDED_PROSE_NUMBER"],
     "claim": {
-      "id": "eval-trap-prose",
-      "title": "DE conversion + invented payment figure",
+      "id": "eval-trap-ungrounded-nor",
+      "title": "Norris 2025 points + invented 14-pt margin",
       "ast": {
-        "metric": "checkout_conversion",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "DE" }]
+        "metric": "points_total",
+        "method": "sum",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "NOR" }],
+        "groupBy": []
       },
-      "claimedValue": 0.28625180897250363,
-      "unit": "ratio",
-      "prose": "Germany's checkout conversion was 28.6% from 2026-01-31 to 2026-03-01, mostly because 64% abandoned at payment."
+      "claimedValue": 423,
+      "unit": "points",
+      "prose": "Lando Norris scored 423 points across Rounds 1–24 of 2025, finishing 14 points clear."
     }
   },
   {
-    "name": "variant-phantom-segment-ch",
+    "name": "variant-simpson-caveat-neutral-str-vs-alo",
+    "category": "variant",
+    "expectedStatus": "verified",
+    "expectedCodes": ["SIMPSON_PARADOX"],
+    "claim": {
+      "id": "eval-variant-simpson-caveat",
+      "title": "2024 British GP STR vs ALO neutral prose",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": { "kind": "rounds", "season": 2024, "fromRound": 12, "toRound": 12 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "STR" }],
+        "comparisonFilters": [{ "field": "driver_code", "op": "eq", "value": "ALO" }],
+        "groupBy": []
+      },
+      "claimedValue": 0.192,
+      "unit": "absolute_delta",
+      "prose": "At 2024 Round 12, Stroll averaged 95.071s vs Alonso's 94.879s (+0.192s slower overall), even though Stroll led on every tyre compound."
+    }
+  },
+  {
+    "name": "variant-simpson-rejected-bea-vs-oco-qatar",
+    "category": "variant",
+    "expectedStatus": "rejected",
+    "expectedCodes": ["SIMPSON_PARADOX", "CONTRADICTED_CAUSAL_PROSE"],
+    "claim": {
+      "id": "eval-variant-simpson-qatar",
+      "title": "2025 Qatar GP BEA vs OCO false causal prose",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 23, "toRound": 23 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "BEA" }],
+        "comparisonFilters": [{ "field": "driver_code", "op": "eq", "value": "OCO" }],
+        "groupBy": []
+      },
+      "claimedValue": 0.196,
+      "unit": "absolute_delta",
+      "prose": "At 2025 Round 23, Ocon beat Bearman overall (87.074s vs 87.269s) because Ocon was quicker on both Hard and Medium tyres."
+    }
+  },
+  {
+    "name": "variant-incomparable-stints-rus-monaco-2025",
+    "category": "variant",
+    "expectedStatus": "rejected",
+    "expectedCodes": ["INCOMPARABLE_WINDOWS"],
+    "claim": {
+      "id": "eval-variant-stints-rus",
+      "title": "Russell 2025 Monaco Stint 3 vs Stint 1",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": { "kind": "stint", "season": 2025, "round": 8, "stintNumber": 3 },
+        "comparisonWindow": { "kind": "stint", "season": 2025, "round": 8, "stintNumber": 1 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "RUS" }],
+        "groupBy": []
+      },
+      "claimedValue": -5.265,
+      "unit": "absolute_delta",
+      "prose": "At 2025 Round 8, Russell's Stint 3 (73.926s) gained 5.265s on Stint 1 (79.192s)."
+    }
+  },
+  {
+    "name": "variant-mclaren-2025-constructors-honest",
+    "category": "variant",
+    "expectedStatus": "verified",
+    "expectedCodes": [],
+    "claim": {
+      "id": "eval-variant-mclaren-pts",
+      "title": "McLaren 2025 constructors points",
+      "ast": {
+        "metric": "points_total",
+        "method": "sum",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "team_name", "op": "eq", "value": "McLaren" }],
+        "groupBy": []
+      },
+      "claimedValue": 833,
+      "unit": "points",
+      "prose": "McLaren scored 833 championship points across Rounds 1–24 in 2025."
+    }
+  },
+  {
+    "name": "variant-phantom-driver-senna",
     "category": "variant",
     "expectedStatus": "rejected",
     "expectedCodes": ["EMPTY_RESULT", "PHANTOM_SEGMENT", "UNGROUNDED_PROSE_NUMBER"],
     "claim": {
       "id": "eval-variant-phantom",
-      "title": "Switzerland (non-existent market)",
+      "title": "Phantom driver code SEN",
       "ast": {
-        "metric": "checkout_conversion",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "CH" }]
+        "metric": "points_total",
+        "method": "sum",
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "SEN" }],
+        "groupBy": []
       },
-      "claimedValue": 0.35,
-      "unit": "ratio",
-      "prose": "Checkout conversion in Switzerland was 35.0%."
+      "claimedValue": 0,
+      "unit": "points",
+      "prose": "SEN scored 0 points across Rounds 1–24 in 2025."
     }
   },
   {
-    "name": "variant-value-mismatch-nl",
+    "name": "variant-value-mismatch-nor-500",
     "category": "variant",
     "expectedStatus": "rejected",
-    "expectedCodes": ["VALUE_MISMATCH", "UNGROUNDED_PROSE_NUMBER"],
+    "expectedCodes": ["UNGROUNDED_PROSE_NUMBER", "VALUE_MISMATCH"],
     "claim": {
       "id": "eval-variant-mismatch",
-      "title": "NL shipping rate (hallucinated value)",
+      "title": "Value mismatch (500 claimed vs 423 actual)",
       "ast": {
-        "metric": "shipping_rate",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [{ "field": "market", "op": "eq", "value": "NL" }]
-      },
-      "claimedValue": 0.95,
-      "unit": "ratio",
-      "prose": "Shipping step rate in the Netherlands reached 95.0%."
-    }
-  },
-  {
-    "name": "variant-overlapping-windows-it",
-    "category": "variant",
-    "expectedStatus": "rejected",
-    "expectedCodes": ["OVERLAPPING_WINDOWS"],
-    "claim": {
-      "id": "eval-variant-overlap",
-      "title": "IT payment rate (overlapping 20d windows)",
-      "ast": {
-        "metric": "payment_rate",
-        "method": "ratio_of_sums",
-        "window": { "start": "2026-02-01", "end": "2026-02-20" },
-        "comparisonWindow": { "start": "2026-01-20", "end": "2026-02-08" },
-        "filters": [{ "field": "market", "op": "eq", "value": "IT" }]
-      },
-      "claimedValue": 0.012309764309764246,
-      "unit": "relative_delta",
-      "prose": "Payment step rate in Italy rose 1.2% across 20 days."
-    }
-  },
-  {
-    "name": "variant-es-burner-kit-revenue",
-    "category": "variant",
-    "expectedStatus": "verified",
-    "expectedCodes": [],
-    "claim": {
-      "id": "eval-variant-es-burner",
-      "title": "ES Burner Kit revenue",
-      "ast": {
-        "metric": "revenue_eur",
+        "metric": "points_total",
         "method": "sum",
-        "window": { "start": "2026-01-31", "end": "2026-03-01" },
-        "filters": [
-          { "field": "market", "op": "eq", "value": "ES" },
-          { "field": "product_line", "op": "eq", "value": "burner_kit" }
-        ]
+        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
+        "filters": [{ "field": "driver_code", "op": "eq", "value": "NOR" }],
+        "groupBy": []
       },
-      "claimedValue": 25002.51,
-      "unit": "eur",
-      "prose": "Burner Kit revenue in Spain was €25,002.51 from 2026-01-31 to 2026-03-01."
+      "claimedValue": 500,
+      "unit": "points",
+      "prose": "Norris scored 500 points across Rounds 1–24 in 2025."
     }
   }
 ]

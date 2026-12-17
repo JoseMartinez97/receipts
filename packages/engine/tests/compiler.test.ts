@@ -1,102 +1,90 @@
 import { describe, expect, it } from "vitest";
-import { compileAstToSql, DATASET_WINDOWS, QueryASTSchema } from "../src/index.js";
+import { compileAstToSql, compileSourceRowsSql, QueryASTSchema } from "../src/index.js";
 
-describe("compileAstToSql", () => {
-  it("compiles a valid ratio_of_sums query with filters", () => {
-    const compiled = compileAstToSql({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: [],
-    });
-
-    expect(compiled.isComparison).toBe(false);
-    expect(compiled.sql).toContain("SUM(completed_order)::DOUBLE / NULLIF(COUNT(*), 0) AS value");
-    expect(compiled.sql).toContain("market = 'DE'");
-    expect(compiled.sql).toContain("event_date BETWEEN '2026-01-31' AND '2026-03-01'");
-  });
-
-  it("compiles period-over-period comparison with CTEs and delta_rel", () => {
-    const compiled = compileAstToSql({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      comparisonWindow: DATASET_WINDOWS.baseline,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: ["device"],
-    });
-
-    expect(compiled.isComparison).toBe(true);
-    expect(compiled.sql).toContain("WITH baseline_agg AS");
-    expect(compiled.sql).toContain("FULL OUTER JOIN current_agg c ON b.device = c.device");
-    expect(compiled.sql).toContain("delta_rel");
-  });
-
-  it("compiles avg_of_ratios into an explicit daily_rates subquery", () => {
-    const compiled = compileAstToSql({
-      metric: "checkout_conversion",
-      method: "avg_of_ratios",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: [],
-    });
-
-    expect(compiled.sql).toContain("AVG(daily_value) AS value");
-    expect(compiled.sql).toContain("GROUP BY event_date");
-  });
-
-  it("safely escapes single quotes in filter values and rejects invalid windows", () => {
-    const compiled = compileAstToSql({
-      metric: "sessions",
-      method: "count",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE'; DROP TABLE checkout_sessions; --" }],
-      groupBy: [],
-    });
-
-    expect(compiled.sql).toContain("market = 'DE''; DROP TABLE checkout_sessions; --'");
+describe("F1 QueryAST validation and SQL compiler", () => {
+  it("enforces discriminated methods per metric", () => {
+    expect(() =>
+      QueryASTSchema.parse({
+        metric: "points_total",
+        method: "avg_of_race_means",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      }),
+    ).toThrow();
 
     expect(() =>
-      compileAstToSql({
-        metric: "sessions",
-        method: "count",
-        window: { start: "2026-03-01", end: "2026-01-01" },
-        filters: [],
-        groupBy: [],
+      QueryASTSchema.parse({
+        metric: "avg_lap_time",
+        method: "sum",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
       }),
     ).toThrow();
   });
-});
 
-describe("QueryASTSchema metric/method contract", () => {
-  const base = { window: DATASET_WINDOWS.current };
-
-  it.each([
-    ["sessions", "ratio_of_sums"],
-    ["revenue_eur", "ratio_of_sums"],
-    ["orders", "avg_of_ratios"],
-    ["checkout_conversion", "sum"],
-  ])("rejects %s with %s", (metric, method) => {
-    expect(() => QueryASTSchema.parse({ ...base, metric, method })).toThrow();
-  });
-
-  it("keeps avg_of_ratios legal for ratio metrics so the linter can catch it", () => {
+  it("rejects stint windows on non-lap metrics and compound filters on results metrics", () => {
     expect(() =>
-      QueryASTSchema.parse({ ...base, metric: "checkout_conversion", method: "avg_of_ratios" }),
-    ).not.toThrow();
-  });
-
-  it("rejects groupBy event_date combined with comparisonWindow", () => {
-    expect(() =>
-      compileAstToSql({
-        metric: "checkout_conversion",
-        method: "ratio_of_sums",
-        window: DATASET_WINDOWS.current,
-        comparisonWindow: DATASET_WINDOWS.baseline,
-        filters: [{ field: "market", op: "eq", value: "DE" }],
-        groupBy: ["event_date"],
+      QueryASTSchema.parse({
+        metric: "points_total",
+        method: "sum",
+        window: { kind: "stint", season: 2025, round: 8, stintNumber: 1 },
       }),
-    ).toThrow(/event_date/i);
+    ).toThrow();
+
+    expect(() =>
+      QueryASTSchema.parse({
+        metric: "gp_wins",
+        method: "count",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+        filters: [{ field: "compound", op: "eq", value: "SOFT" }],
+      }),
+    ).toThrow();
+  });
+
+  it("rejects grouping by round_number across different comparison windows", () => {
+    expect(() =>
+      QueryASTSchema.parse({
+        metric: "points_total",
+        method: "sum",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 12 },
+        comparisonWindow: { kind: "rounds", season: 2024, fromRound: 1, toRound: 12 },
+        groupBy: ["round_number"],
+      }),
+    ).toThrow(/round_number/);
+  });
+
+  it("compiles avg_of_race_means as per-session CTE and entity comparisons cleanly", () => {
+    const avgOfMeans = compileAstToSql({
+      metric: "avg_lap_time",
+      method: "avg_of_race_means",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
+    });
+    expect(avgOfMeans.table).toBe("laps");
+    expect(avgOfMeans.sql).toContain("GROUP BY session_key");
+    expect(avgOfMeans.sql).toContain("AVG(race_mean)::DOUBLE AS value");
+
+    const entityCmp = compileAstToSql({
+      metric: "avg_lap_time",
+      method: "weighted",
+      window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+      filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+      comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
+      groupBy: ["compound"],
+    });
+    expect(entityCmp.isComparison).toBe(true);
+    expect(entityCmp.sql).toContain("FULL OUTER JOIN current_agg c ON b.compound = c.compound");
+  });
+
+  it("compiles bounded inspector source rows SQL", () => {
+    const sql = compileSourceRowsSql(
+      {
+        metric: "avg_pit_lane_time",
+        method: "weighted",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+        filters: [{ field: "team_name", op: "eq", value: "McLaren" }],
+      },
+      15,
+    );
+    expect(sql).toContain("FROM pit_stops");
+    expect(sql).toContain("LIMIT 15");
   });
 });

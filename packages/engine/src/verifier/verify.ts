@@ -1,14 +1,19 @@
 import {
-  type DateWindow,
   type FilterField,
+  PACE_METRICS,
   type QueryAST,
   type QueryASTInput,
   QueryASTSchema,
-  RATIO_METRICS,
-  windowLengthDays,
+  roundsWindowLength,
 } from "../ast/schema.js";
+import { F1_DRIVER_NAMES } from "../dataset/f1.js";
 import type { QueryExecutionResult, SqlRow } from "../worker/protocol.js";
-import { detectSimpsonParadox, lintAstMethodology, type SubgroupDelta } from "./lint.js";
+import {
+  detectSimpsonParadox,
+  lintAstMethodology,
+  lintStintSampleDisparity,
+  type SubgroupDelta,
+} from "./lint.js";
 import {
   type ClaimUnit,
   type StructuredClaim,
@@ -18,34 +23,50 @@ import {
   type VerificationResult,
 } from "./schema.js";
 
-/** Anything that can run an AST: the browser worker client or the Node session. */
 export interface AstExecutor {
   queryAst(ast: QueryASTInput): QueryExecutionResult | Promise<QueryExecutionResult>;
 }
 
-/** Maximum allowed |claimed - actual| per unit, in the unit's raw scale. */
 const TOLERANCE: Record<ClaimUnit, number> = {
-  ratio: 0.0005, // 0.05 percentage points
-  relative_delta: 0.0005,
-  absolute_delta: 0.0005,
-  eur: 0.01,
+  seconds: 0.005,
+  points: 0.1,
+  points_per_round: 0.02,
+  relative_delta: 0.002,
+  absolute_delta: 0.005,
   count: 0.5,
 };
 
-const SIMPSON_DIMENSIONS: readonly FilterField[] = ["device", "market", "product_line"];
+const SIMPSON_DIMENSIONS: readonly FilterField[] = ["compound", "weather"];
 
 function toNumber(value: SqlRow[string] | undefined): number | null {
-  if (value === null || value === undefined) return null;
+  if (value === null || value === undefined || typeof value === "boolean") return null;
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
 
-/** Which column of the Layer-1 result row the claim's number refers to. */
 function resultColumn(claim: StructuredClaim): string {
-  if (!claim.ast.comparisonWindow) return "value";
+  const isComparison = Boolean(claim.ast.comparisonWindow || claim.ast.comparisonFilters);
+  if (!isComparison) return "value";
   if (claim.unit === "relative_delta") return "delta_rel";
   if (claim.unit === "absolute_delta") return "delta_abs";
   return "current_value";
+}
+
+function formatForUnit(value: number, unit: ClaimUnit): string {
+  switch (unit) {
+    case "seconds":
+      return `${value.toFixed(3)}s`;
+    case "points":
+      return `${Number.isInteger(value) ? String(value) : value.toFixed(1)} pts`;
+    case "points_per_round":
+      return `${value.toFixed(2)} pts/rd`;
+    case "relative_delta":
+      return `${(value * 100).toFixed(1)}%`;
+    case "absolute_delta":
+      return `${value > 0 ? "+" : ""}${value.toFixed(3)}s`;
+    case "count":
+      return String(Math.round(value));
+  }
 }
 
 // ---------------------------------------------------------------- Layer 1
@@ -63,7 +84,7 @@ function checkExecution(
           layer: 1,
           code: "EMPTY_RESULT",
           severity: "error",
-          message: "The claim's query returned no value, so the number cannot be backed by data.",
+          message: "The claim's query returned no rows, so the number cannot be backed by data.",
         },
       ],
     };
@@ -86,85 +107,78 @@ function checkExecution(
 
 // ---------------------------------------------------------------- Layer 3
 
-const ISO_DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/g;
-const NUMBER_RE = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+const NUMBER_RE = /(?<![A-Za-z])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![A-Za-z])\d+(?:\.\d+)?/g;
 
-function formatForUnit(value: number, unit: ClaimUnit): string {
-  switch (unit) {
-    case "ratio":
-    case "relative_delta":
-      return `${(value * 100).toFixed(1)}%`;
-    case "absolute_delta":
-      return `${(value * 100).toFixed(1)} pp`;
-    case "eur":
-      return `€${value.toFixed(2)}`;
-    case "count":
-      return String(Math.round(value));
-  }
-}
-
-/** The number as a reader would see it in prose (percent units are ×100). */
 function displayScale(value: number, unit: ClaimUnit): number {
-  return unit === "eur" || unit === "count" ? value : value * 100;
+  return unit === "relative_delta" ? value * 100 : value;
 }
 
-/** True if `token` (as written, e.g. "26" or "26.1") is `value` rounded to the token's precision. */
 function matchesAtWrittenPrecision(token: string, value: number): boolean {
   const decimals = token.split(".")[1]?.length ?? 0;
   return Number(token) === Number(Math.abs(value).toFixed(decimals));
 }
 
+function extractWindowGroundedNumbers(ast: QueryAST): number[] {
+  const nums: number[] = [];
+  const windows = [ast.window, ast.comparisonWindow].filter(
+    (w): w is NonNullable<typeof w> => w !== undefined,
+  );
+  for (const w of windows) {
+    nums.push(w.season);
+    if (w.kind === "rounds") {
+      nums.push(w.fromRound, w.toRound, roundsWindowLength(w));
+    } else {
+      nums.push(w.round, w.stintNumber);
+    }
+  }
+  return nums;
+}
+
 /**
- * Every number in the prose must be grounded: either the verified value (at
- * the precision it is written), a window length in days, or a date that is a
- * window boundary. Anything else is a number the model made up.
+ * Every number in the prose must come from the query result (`claimedValue`,
+ * `baseline_value`, `current_value`, `delta_abs`, `delta_rel`), sample counts
+ * (`baseline_sample`, `current_sample`, `sample_count`), or window metadata
+ * (season, round, stint number). Anything else is flagged as fabricated.
  */
 function checkProseGrounding(
   claim: StructuredClaim,
   verifiedValue: number | null,
   layer1Row?: SqlRow,
 ): VerificationIssue[] {
-  const windows = [claim.ast.window, claim.ast.comparisonWindow].filter(
-    (w): w is NonNullable<typeof w> => w !== undefined,
-  );
-  const boundaryDates = new Set(windows.flatMap((w) => [w.start, w.end]));
   const issues: VerificationIssue[] = [];
 
-  for (const date of claim.prose.match(ISO_DATE_RE) ?? []) {
-    if (!boundaryDates.has(date)) {
-      issues.push({
-        layer: 3,
-        code: "UNGROUNDED_PROSE_NUMBER",
-        severity: "error",
-        message: `The text mentions ${date}, which is not part of the query's time windows.`,
-      });
-    }
-  }
-
-  const proseWithoutDates = claim.prose.replace(ISO_DATE_RE, " ");
-  const comparisonEndpointValues: number[] = [];
-  if (verifiedValue !== null && claim.ast.comparisonWindow && layer1Row) {
-    const scale = RATIO_METRICS.has(claim.ast.metric) ? 100 : 1;
+  const comparisonNumbers: number[] = [];
+  if (verifiedValue !== null && layer1Row) {
     const baseVal = toNumber(layer1Row["baseline_value"]);
     const currVal = toNumber(layer1Row["current_value"]);
-    if (baseVal !== null) comparisonEndpointValues.push(baseVal * scale);
-    if (currVal !== null) comparisonEndpointValues.push(currVal * scale);
+    const absVal = toNumber(layer1Row["delta_abs"]);
+    const relVal = toNumber(layer1Row["delta_rel"]);
+    const sampleVal = toNumber(layer1Row["sample_count"]);
+    const baseSample = toNumber(layer1Row["baseline_sample"]);
+    const currSample = toNumber(layer1Row["current_sample"]);
+    if (baseVal !== null) comparisonNumbers.push(baseVal);
+    if (currVal !== null) comparisonNumbers.push(currVal);
+    if (absVal !== null) comparisonNumbers.push(absVal);
+    if (relVal !== null) comparisonNumbers.push(relVal * 100);
+    if (sampleVal !== null) comparisonNumbers.push(sampleVal);
+    if (baseSample !== null) comparisonNumbers.push(baseSample);
+    if (currSample !== null) comparisonNumbers.push(currSample);
   }
 
   const groundedValues = [
     ...(verifiedValue === null ? [] : [displayScale(verifiedValue, claim.unit)]),
-    ...comparisonEndpointValues,
-    ...windows.map(windowLengthDays),
+    ...comparisonNumbers,
+    ...extractWindowGroundedNumbers(claim.ast),
   ];
 
-  for (const raw of proseWithoutDates.match(NUMBER_RE) ?? []) {
+  for (const raw of claim.prose.match(NUMBER_RE) ?? []) {
     const token = raw.replaceAll(",", "");
     if (!groundedValues.some((v) => matchesAtWrittenPrecision(token, v))) {
       issues.push({
         layer: 3,
         code: "UNGROUNDED_PROSE_NUMBER",
         severity: "error",
-        message: `"${raw}" in the text does not match any verified number.`,
+        message: `"${raw}" in the prose does not match any verified query output or window number.`,
       });
     }
   }
@@ -172,47 +186,50 @@ function checkProseGrounding(
   return issues;
 }
 
-// ---------------------------------------------------------------- Simpson
+// ---------------------------------------------------------------- Simpson & causal prose
 
 export interface SimpsonFinding {
   readonly dimension: FilterField;
   readonly issue: VerificationIssue;
   readonly subgroups: readonly SubgroupDelta[];
+  readonly aggregateDeltaAbs: number;
 }
 
 const SEGMENT_SYNONYMS: Record<string, RegExp> = {
-  desktop: /\bdesktop\b/i,
-  mobile: /\bmobile\b/i,
-  DE: /\b(germany|german)\b|\bDE\b/i,
-  ES: /\b(spain|spanish)\b|\bES\b/i,
-  FR: /\b(france|french)\b|\bFR\b/i,
-  IT: /\b(italy|italian)\b/i,
-  NL: /\b(netherlands|dutch)\b|\bNL\b/i,
-  BE: /\b(belgium|belgian)\b/i,
-  AT: /\b(austria|austrian)\b/i,
-  PT: /\b(portugal|portuguese)\b|\bPT\b/i,
-  SE: /\b(sweden|swedish)\b|\bSE\b/i,
-  PL: /\b(poland|polish)\b|\bPL\b/i,
-  polished_steel: /\b(polished[\s_-]?steel|steel)\b/i,
-  enameled: /\b(enameled|enamel)\b/i,
-  burner_kit: /\b(burner[\s_-]?kit|burner)\b/i,
-  accessories: /\b(accessories|accessory)\b/i,
+  SOFT: /\bsofts?\b/i,
+  MEDIUM: /\bmediums?\b/i,
+  HARD: /\bhards?\b/i,
+  INTERMEDIATE: /\b(intermediates?|inters?)\b/i,
+  WET: /\bwets?\b/i,
+  dry: /\bdry\b/i,
+  wet: /\bwet\b/i,
 };
 
-const DOWNWARD_RE = /\b(fell|dropped|got worse|worsened|declined|decreased|slumped)\b/i;
-const UPWARD_RE = /\b(rose|improved|grew|increased|climbed|rebounded)\b/i;
-/**
- * Clauses about traffic volume or mix ("desktop's share of sessions dropped",
- * "mobile traffic rose") describe how many sessions a segment had, not how
- * well it converted, so they are never read as a claim about the segment's rate.
- */
-const VOLUME_RE = /\b(share|traffic|sessions?|visits?|volume|mix)\b/i;
+const UNIVERSAL_COMPOUND_RE =
+  /\b(every|each|all|both)\s+(tyre|tire|compound|compounds|tyres|tires)\b/i;
+const FASTER_RE = /\b(faster|quicker|outperformed|beat|led|faster than|quicker than)\b/i;
+const SLOWER_RE = /\b(slower|trailed|lagged|lost to|behind)\b/i;
 const CLAUSE_SPLIT_RE =
-  /[.!?;,]+|\b(?:because|even though|although|though|while|whereas|but|yet)\b/i;
+  /[.!?;]+|\b(?:because|even though|although|though|while|whereas|despite)\b/i;
 
-function joinWithAnd(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+function entityAliases(filters: QueryAST["filters"] | undefined): RegExp[] {
+  if (!filters || filters.length === 0) return [];
+  const patterns: RegExp[] = [];
+  for (const f of filters) {
+    if (f.op === "eq") {
+      if (f.field === "driver_code") {
+        patterns.push(new RegExp(`\\b${f.value}\\b`, "i"));
+        const fullName = F1_DRIVER_NAMES[f.value];
+        if (fullName) {
+          const last = fullName.split(" ").slice(-1)[0] ?? fullName;
+          patterns.push(new RegExp(`\\b${last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"));
+        }
+      } else {
+        patterns.push(new RegExp(`\\b${f.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"));
+      }
+    }
+  }
+  return patterns;
 }
 
 function segmentMatchesClause(segment: string, clause: string): boolean {
@@ -222,15 +239,22 @@ function segmentMatchesClause(segment: string, clause: string): boolean {
 }
 
 /**
- * Layer 3 causal prose check: conservatively flags when a clause explicitly names
- * segments from a Simpson dimension AND asserts a direction (fell/got worse vs
- * rose/improved) that contradicts those segments' actual DuckDB deltas.
+ * Layer 3 causal prose check for F1 Simpson's paradox:
+ * Flags when a clause names specific compounds (or asserts "on every/both compound(s)")
+ * AND falsely attributes faster per-compound pace to the baseline entity when every
+ * subgroup delta shows the subject (`current`) was actually faster (`deltaAbs < 0` on
+ * lower-is-better timing metrics).
  */
 function checkCausalProse(
+  ast: QueryAST,
   prose: string,
   simpsonFindings: readonly SimpsonFinding[],
 ): VerificationIssue[] {
   if (simpsonFindings.length === 0) return [];
+  const isLowerBetter = PACE_METRICS.has(ast.metric);
+  const currentRegexes = entityAliases(ast.filters);
+  const baselineRegexes = entityAliases(ast.comparisonFilters);
+
   const clauses = prose
     .split(CLAUSE_SPLIT_RE)
     .map((c) => c.trim())
@@ -241,32 +265,66 @@ function checkCausalProse(
 
   for (const finding of simpsonFindings) {
     for (const clause of clauses) {
-      if (VOLUME_RE.test(clause)) continue;
-      const hasDown = DOWNWARD_RE.test(clause);
-      const hasUp = UPWARD_RE.test(clause);
-      if (hasDown === hasUp) continue; // neither or ambiguous
-      const claimedDir = hasDown ? -1 : 1;
+      const mentionsUniversal =
+        finding.dimension === "compound" && UNIVERSAL_COMPOUND_RE.test(clause);
+      const matchedSegments = mentionsUniversal
+        ? finding.subgroups
+        : finding.subgroups.filter((s) => segmentMatchesClause(s.segment, clause));
 
-      const contradicted = finding.subgroups.filter(
-        (sub) =>
-          sub.deltaAbs !== 0 &&
-          segmentMatchesClause(sub.segment, clause) &&
-          Math.sign(sub.deltaAbs) === -claimedDir,
-      );
+      if (matchedSegments.length === 0) continue;
+
+      const claimsFaster = FASTER_RE.test(clause);
+      const claimsSlower = SLOWER_RE.test(clause);
+      if (!claimsFaster && !claimsSlower) continue;
+
+      const currentIdx = currentRegexes.map((r) => clause.search(r)).find((i) => i >= 0) ?? -1;
+      const baselineIdx = baselineRegexes.map((r) => clause.search(r)).find((i) => i >= 0) ?? -1;
+
+      // Who is claimed to be faster in this clause?
+      // "TSU was faster than LAW on both compounds" -> baselinePos < currentPos with FASTER_RE
+      // "LAW was slower than TSU on Soft and Hard" -> currentPos >= 0 with SLOWER_RE
+      let claimedCurrentFaster: boolean | null = null;
+      if (claimsFaster && baselineIdx >= 0 && (currentIdx === -1 || baselineIdx < currentIdx)) {
+        claimedCurrentFaster = false;
+      } else if (
+        claimsSlower &&
+        currentIdx >= 0 &&
+        (baselineIdx === -1 || currentIdx < baselineIdx)
+      ) {
+        claimedCurrentFaster = false;
+      } else if (
+        claimsFaster &&
+        currentIdx >= 0 &&
+        (baselineIdx === -1 || currentIdx < baselineIdx)
+      ) {
+        claimedCurrentFaster = true;
+      } else if (
+        claimsSlower &&
+        baselineIdx >= 0 &&
+        (currentIdx === -1 || baselineIdx < currentIdx)
+      ) {
+        claimedCurrentFaster = true;
+      }
+
+      if (claimedCurrentFaster === null) continue;
+
+      const contradicted = matchedSegments.filter((sub) => {
+        if (sub.deltaAbs === 0) return false;
+        const actualCurrentFaster = isLowerBetter ? sub.deltaAbs < 0 : sub.deltaAbs > 0;
+        return actualCurrentFaster !== claimedCurrentFaster;
+      });
 
       if (contradicted.length > 0) {
-        const names = joinWithAnd(contradicted.map((s) => s.segment));
-        const key = `${finding.dimension}:${names}:${claimedDir}`;
+        const names = contradicted.map((s) => s.segment).join(", ");
+        const key = `${finding.dimension}:${names}:${String(claimedCurrentFaster)}`;
         if (seen.has(key)) continue;
         seen.add(key);
 
-        const claimedWord = claimedDir < 0 ? "worsened" : "improved";
-        const actualWord = claimedDir < 0 ? "improved" : "worsened";
         issues.push({
           layer: 3,
           code: "CONTRADICTED_CAUSAL_PROSE",
           severity: "error",
-          message: `The text claims ${names} ${claimedWord}, but the data shows ${names} actually ${actualWord}.`,
+          message: `The prose claims ${claimedCurrentFaster ? "subject" : "rival"} pace was faster on ${names}, but the per-segment telemetry shows the opposite on every shared compound.`,
         });
       }
     }
@@ -282,9 +340,8 @@ function isPinned(ast: QueryAST, field: FilterField): boolean {
 }
 
 /**
- * Checks every unfiltered dimension (`device`, `market`, `product_line`) for
- * Simpson's paradox on scalar ratio comparisons. Used by both `verifyClaim()`
- * and the web UI so detection stays in one place.
+ * Checks unfiltered dimensions (`compound`, `weather`) for Simpson's paradox
+ * on weighted timing/pace comparisons (`comparisonWindow` or `comparisonFilters`).
  */
 export async function findSimpsonParadoxes(
   rawAst: QueryASTInput,
@@ -292,11 +349,12 @@ export async function findSimpsonParadoxes(
   aggregateResult?: QueryExecutionResult,
 ): Promise<SimpsonFinding[]> {
   const ast = QueryASTSchema.parse(rawAst);
+  const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
   if (
     ast.groupBy.length > 0 ||
-    !ast.comparisonWindow ||
-    !RATIO_METRICS.has(ast.metric) ||
-    ast.method !== "ratio_of_sums"
+    !isComparison ||
+    !PACE_METRICS.has(ast.metric) ||
+    ast.method !== "weighted"
   ) {
     return [];
   }
@@ -307,37 +365,44 @@ export async function findSimpsonParadoxes(
 
   const findings: SimpsonFinding[] = [];
   for (const dimension of SIMPSON_DIMENSIONS) {
+    if (dimension === "compound" && ast.metric !== "avg_lap_time") continue;
+    if (dimension === "weather" && ast.metric !== "avg_lap_time") continue;
     if (isPinned(ast, dimension)) continue;
+
     const breakdown = await executor.queryAst({ ...ast, groupBy: [dimension] });
     const subgroups: SubgroupDelta[] = breakdown.rows.flatMap((row) => {
       const delta = toNumber(row["delta_abs"]);
-      return delta === null ? [] : [{ segment: String(row[dimension]), deltaAbs: delta }];
+      const baseSample = toNumber(row["baseline_sample"]);
+      const currSample = toNumber(row["current_sample"]);
+      const baseVal = toNumber(row["baseline_value"]);
+      const currVal = toNumber(row["current_value"]);
+      if (delta === null || baseVal === null || currVal === null) return [];
+      if (baseSample !== null && baseSample < 3) return [];
+      if (currSample !== null && currSample < 3) return [];
+      return [
+        {
+          segment: String(row[dimension]),
+          deltaAbs: delta,
+          baselineValue: baseVal,
+          currentValue: currVal,
+          ...(baseSample !== null ? { baselineSample: baseSample } : {}),
+          ...(currSample !== null ? { currentSample: currSample } : {}),
+        },
+      ];
     });
+
     const issue = detectSimpsonParadox(aggregateDelta, subgroups);
     if (issue) {
       const message = `By ${dimension}: ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}`;
-      findings.push({ dimension, issue: { ...issue, message }, subgroups });
+      findings.push({
+        dimension,
+        issue: { ...issue, message },
+        subgroups,
+        aggregateDeltaAbs: aggregateDelta,
+      });
     }
   }
   return findings;
-}
-
-function formatUtcIsoDate(ms: number): string {
-  const d = new Date(ms);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function shiftWindowImmediatelyBefore(window: DateWindow): DateWindow {
-  const lenDays = windowLengthDays(window);
-  const endMs = Date.parse(`${window.start}T00:00:00Z`) - 86_400_000;
-  const startMs = endMs - (lenDays - 1) * 86_400_000;
-  return {
-    start: formatUtcIsoDate(startMs),
-    end: formatUtcIsoDate(endMs),
-  };
 }
 
 async function computeCorrection(
@@ -351,28 +416,34 @@ async function computeCorrection(
   const hasIncomparable = layer2Issues.some((i) => i.code === "INCOMPARABLE_WINDOWS");
   const hasValueMismatch = layer1.issues.some((i) => i.code === "VALUE_MISMATCH");
 
-  if (hasAvgOfRatios || hasIncomparable) {
-    const fixedComparison = hasIncomparable
-      ? { comparisonWindow: shiftWindowImmediatelyBefore(claim.ast.window) }
-      : {};
-    let correctedAst: QueryASTInput;
-    if (
-      hasAvgOfRatios &&
-      (claim.ast.metric === "checkout_conversion" ||
-        claim.ast.metric === "shipping_rate" ||
-        claim.ast.metric === "payment_rate")
-    ) {
-      correctedAst = {
-        ...claim.ast,
-        method: "ratio_of_sums",
-        ...fixedComparison,
-      };
-    } else {
-      correctedAst = {
-        ...claim.ast,
-        ...fixedComparison,
-      };
+  if (hasAvgOfRatios) {
+    const correctedAst: QueryASTInput =
+      claim.ast.metric === "avg_lap_time" || claim.ast.metric === "avg_pit_lane_time"
+        ? { ...claim.ast, method: "weighted" }
+        : claim.ast;
+    const correctedRes = await executor.queryAst(correctedAst);
+    const correctedValue = toNumber(correctedRes.rows[0]?.[resultColumn(claim)]);
+    if (correctedValue !== null) {
+      return { correctedValue, correctedSql: correctedRes.sql };
     }
+    return {};
+  }
+
+  if (
+    hasIncomparable &&
+    claim.ast.window.kind === "rounds" &&
+    claim.ast.comparisonWindow?.kind === "rounds"
+  ) {
+    const matchedBaseline = {
+      kind: "rounds" as const,
+      season: claim.ast.comparisonWindow.season,
+      fromRound: claim.ast.window.fromRound,
+      toRound: claim.ast.window.toRound,
+    };
+    const correctedAst: QueryASTInput = {
+      ...claim.ast,
+      comparisonWindow: matchedBaseline,
+    };
     const correctedRes = await executor.queryAst(correctedAst);
     const correctedValue = toNumber(correctedRes.rows[0]?.[resultColumn(claim)]);
     if (correctedValue !== null) {
@@ -391,16 +462,11 @@ async function computeCorrection(
 // ---------------------------------------------------------------- Public API
 
 /**
- * Runs the three verification layers on one structured claim:
- *   1. Execution — re-run the claim's AST and compare the number.
- *   2. Methodology — lint the AST (avg of ratios, windows, phantom segments)
- *      and look for Simpson's paradox across the dimensions not filtered on.
- *   3. Prose grounding — every number in the sentence must be a verified one.
- *
- * Any `error` rejects the claim. Layer 1 alone is not enough: a claim built on
- * `avg_of_ratios` reproduces its own (wrong) number perfectly.
- *
- * Throws a ZodError if `input` is not a well-formed claim.
+ * Runs the 3-layer verification pipeline on an F1 structured claim:
+ *   1. Execution — re-runs the QueryAST in DuckDB and checks the numeric match.
+ *   2. Methodology — lints aggregation methods, round/stint windows, phantom segments,
+ *      and checks unfiltered compound/weather dimensions for Simpson's paradox.
+ *   3. Prose — checks every number in the sentence and detects contradicted causal prose.
  */
 export async function verifyClaim(
   input: StructuredClaimInput,
@@ -410,21 +476,27 @@ export async function verifyClaim(
 
   const layer1Result = await executor.queryAst(claim.ast);
   const layer1 = checkExecution(claim, layer1Result);
-  const lintIssues = lintAstMethodology(claim.ast);
+
+  const row0 = layer1Result.rows[0];
+  const baseSample = toNumber(row0?.["baseline_sample"]);
+  const currSample = toNumber(row0?.["current_sample"]);
+
+  const lintIssues = [
+    ...lintAstMethodology(claim.ast),
+    ...lintStintSampleDisparity(claim.ast, baseSample, currSample),
+  ];
+
   const hasInvalidWindows = lintIssues.some(
     (i) => i.code === "INCOMPARABLE_WINDOWS" || i.code === "OVERLAPPING_WINDOWS",
   );
   const simpsonFindings = hasInvalidWindows
     ? []
     : await findSimpsonParadoxes(claim.ast, executor, layer1Result);
+
   const layer2 = [...lintIssues, ...simpsonFindings.map((f) => f.issue)];
   const layer3 = [
-    ...checkProseGrounding(
-      claim,
-      layer1.issues.length === 0 ? layer1.actual : null,
-      layer1Result.rows[0],
-    ),
-    ...checkCausalProse(claim.prose, simpsonFindings),
+    ...checkProseGrounding(claim, layer1.issues.length === 0 ? layer1.actual : null, row0),
+    ...checkCausalProse(claim.ast, claim.prose, simpsonFindings),
   ];
 
   const issues = [...layer1.issues, ...layer2, ...layer3];

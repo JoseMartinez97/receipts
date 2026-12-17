@@ -9,6 +9,9 @@ export interface QueryExecutionResult {
 
 export interface InitResponsePayload {
   readonly totalRows: number;
+  readonly cleanLaps: number;
+  readonly resultsRows: number;
+  readonly pitStopRows: number;
+  readonly gpRaces: number;
   readonly loadDurationMs: number;
-  readonly seed: number;
 }

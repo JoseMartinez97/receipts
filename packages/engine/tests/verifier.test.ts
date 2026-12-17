@@ -1,74 +1,65 @@
 import { describe, expect, it } from "vitest";
-import { DATASET_WINDOWS, detectSimpsonParadox, lintAstMethodology } from "../src/index.js";
+import { detectSimpsonParadox, lintAstMethodology, QueryASTSchema } from "../src/index.js";
 
-describe("Layer-2 methodological AST verifier", () => {
-  it("passes a clean ratio_of_sums comparison query", () => {
-    const issues = lintAstMethodology({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      comparisonWindow: DATASET_WINDOWS.baseline,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: ["device"],
+describe("Layer-2 F1 methodological linter", () => {
+  it("flags avg_of_race_means, unequal rounds, overlapping windows, and phantom segments", () => {
+    const avgAst = QueryASTSchema.parse({
+      metric: "avg_lap_time",
+      method: "avg_of_race_means",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
     });
+    expect(lintAstMethodology(avgAst).map((i) => i.code)).toContain("AVG_OF_RATIOS");
 
-    expect(issues).toEqual([]);
+    const unequalAst = QueryASTSchema.parse({
+      metric: "points_total",
+      method: "sum",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 12 },
+      comparisonWindow: { kind: "rounds", season: 2024, fromRound: 1, toRound: 24 },
+    });
+    expect(lintAstMethodology(unequalAst).map((i) => i.code)).toContain("INCOMPARABLE_WINDOWS");
+
+    const overlapAst = QueryASTSchema.parse({
+      metric: "points_total",
+      method: "sum",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 10 },
+      comparisonWindow: { kind: "rounds", season: 2025, fromRound: 5, toRound: 14 },
+    });
+    expect(lintAstMethodology(overlapAst).map((i) => i.code)).toContain("OVERLAPPING_WINDOWS");
+
+    const phantomAst = QueryASTSchema.parse({
+      metric: "avg_lap_time",
+      method: "weighted",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "SEN" }],
+    });
+    expect(lintAstMethodology(phantomAst).map((i) => i.code)).toContain("PHANTOM_SEGMENT");
   });
 
-  it("flags avg_of_ratios anti-pattern on ratio metrics", () => {
-    const issues = lintAstMethodology({
-      metric: "checkout_conversion",
-      method: "avg_of_ratios",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: [],
+  it("allows entity comparisons within the exact same round without OVERLAPPING_WINDOWS", () => {
+    const teammateAst = QueryASTSchema.parse({
+      metric: "avg_lap_time",
+      method: "weighted",
+      window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+      comparisonWindow: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+      filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+      comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
     });
-
-    expect(issues.map((i) => i.code)).toContain("AVG_OF_RATIOS");
+    expect(lintAstMethodology(teammateAst)).toEqual([]);
   });
 
-  it("flags incomparable and overlapping time windows", () => {
-    const issues = lintAstMethodology({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: { start: "2026-02-23", end: "2026-03-01" }, // 7 days
-      comparisonWindow: { start: "2026-02-01", end: "2026-02-25" }, // 25 days + overlaps
-      filters: [],
-      groupBy: [],
-    });
-
-    const codes = issues.map((i) => i.code);
-    expect(codes).toContain("INCOMPARABLE_WINDOWS");
-    expect(codes).toContain("OVERLAPPING_WINDOWS");
-  });
-
-  it("flags phantom / non-existent segments", () => {
-    const issues = lintAstMethodology({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      filters: [
-        { field: "market", op: "eq", value: "CH" },
-        { field: "device", op: "eq", value: "smart_tv" },
-      ],
-      groupBy: [],
-    });
-
-    expect(issues.filter((i) => i.code === "PHANTOM_SEGMENT")).toHaveLength(2);
-  });
-
-  it("detects Simpson's Paradox only when aggregate and all subgroups oppose", () => {
+  it("detects Simpson's paradox only when every subgroup delta has opposite sign", () => {
     expect(
-      detectSimpsonParadox(-0.08, [
-        { segment: "desktop", deltaAbs: 0.02 },
-        { segment: "mobile", deltaAbs: 0.02 },
+      detectSimpsonParadox(0.126, [
+        { segment: "SOFT", deltaAbs: -1.091 },
+        { segment: "INTERMEDIATE", deltaAbs: -0.534 },
       ])?.code,
     ).toBe("SIMPSON_PARADOX");
 
     expect(
-      detectSimpsonParadox(-0.08, [
-        { segment: "desktop", deltaAbs: -0.09 },
-        { segment: "mobile", deltaAbs: -0.05 },
+      detectSimpsonParadox(0.126, [
+        { segment: "SOFT", deltaAbs: -1.091 },
+        { segment: "INTERMEDIATE", deltaAbs: 0.2 },
       ]),
     ).toBeNull();
   });

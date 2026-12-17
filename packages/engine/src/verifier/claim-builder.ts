@@ -1,42 +1,24 @@
 import {
+  type F1Window,
   type FilterPredicate,
   type MetricName,
+  PACE_METRICS,
   type QueryAST,
   type QueryASTInput,
   QueryASTSchema,
-  RATIO_METRICS,
-  windowLengthDays,
 } from "../ast/schema.js";
+import { F1_DRIVER_NAMES, findF1Race } from "../dataset/f1.js";
 import type { QueryExecutionResult, SqlRow } from "../worker/protocol.js";
 import { type ClaimUnit, type StructuredClaim, StructuredClaimSchema } from "./schema.js";
 
 const METRIC_TITLES: Record<MetricName, string> = {
-  checkout_conversion: "Checkout conversion",
-  shipping_rate: "Shipping step rate",
-  payment_rate: "Payment step rate",
-  revenue_eur: "Revenue",
-  orders: "Completed orders",
-  sessions: "Checkout sessions",
-};
-
-const MARKET_NAMES: Record<string, string> = {
-  DE: "Germany",
-  ES: "Spain",
-  FR: "France",
-  IT: "Italy",
-  NL: "the Netherlands",
-  BE: "Belgium",
-  AT: "Austria",
-  PT: "Portugal",
-  SE: "Sweden",
-  PL: "Poland",
-};
-
-const PRODUCT_NAMES: Record<string, string> = {
-  polished_steel: "Polished Steel",
-  enameled: "Enameled",
-  burner_kit: "Burner Kit",
-  accessories: "Accessories",
+  avg_lap_time: "Average green-flag lap time",
+  avg_pit_lane_time: "Average pit-lane duration",
+  points_total: "Championship points",
+  points_per_round: "Points per round",
+  gp_wins: "Grand Prix wins",
+  gp_podiums: "Grand Prix podiums",
+  clean_laps: "Clean racing laps",
 };
 
 function toFiniteNumber(value: SqlRow[string] | undefined): number | null {
@@ -45,84 +27,102 @@ function toFiniteNumber(value: SqlRow[string] | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function describeScope(filters: readonly FilterPredicate[]): string {
-  if (filters.length === 0) return "across all EU markets";
+function formatFilterLabel(f: FilterPredicate): string {
+  const vals = f.op === "in" ? f.values : [f.value];
+  if (f.field === "driver_code") {
+    return vals.map((code) => F1_DRIVER_NAMES[code] ?? code).join(" & ");
+  }
+  return vals.join(" & ");
+}
 
+function describeFilters(filters: readonly FilterPredicate[]): string {
+  if (filters.length === 0) return "across the field";
   const parts: string[] = [];
   for (const f of filters) {
-    const vals = f.op === "in" ? f.values : [f.value];
-    if (f.field === "market") {
-      const names = vals.map((v) => MARKET_NAMES[v] ?? v);
-      parts.push(`in ${names.join(" & ")}`);
-    } else if (f.field === "device") {
-      parts.push(`on ${vals.join(" & ")}`);
-    } else if (f.field === "product_line") {
-      const names = vals.map((v) => PRODUCT_NAMES[v] ?? v);
-      parts.push(`for ${names.join(" & ")}`);
-    }
+    const label = formatFilterLabel(f);
+    if (f.field === "driver_code") parts.push(`for ${label}`);
+    else if (f.field === "team_name") parts.push(`for ${label}`);
+    else if (f.field === "compound") parts.push(`on ${label} tyres`);
+    else if (f.field === "weather") parts.push(`in ${label} conditions`);
+    else if (f.field === "circuit_short_name") parts.push(`at ${label}`);
+    else parts.push(`in ${label}`);
   }
   return parts.join(" ");
 }
 
-function unitForScalar(ast: QueryAST): ClaimUnit {
-  if (ast.comparisonWindow) return "relative_delta";
-  if (RATIO_METRICS.has(ast.metric)) return "ratio";
-  if (ast.metric === "revenue_eur") return "eur";
+function describeWindow(w: F1Window): string {
+  if (w.kind === "stint") {
+    const race = findF1Race(w.season, w.round);
+    const gp = race ? race.name : `Round ${w.round}`;
+    return `in the ${w.season} ${gp} (Round ${w.round}, Stint ${w.stintNumber})`;
+  }
+  if (w.fromRound === w.toRound) {
+    const race = findF1Race(w.season, w.fromRound);
+    const gp = race ? `${race.name} (Round ${w.fromRound})` : `Round ${w.fromRound}`;
+    return `at the ${w.season} ${gp}`;
+  }
+  if (w.fromRound === 1 && w.toRound >= (w.season === 2023 ? 22 : 24)) {
+    return `across the ${w.season} season (Rounds 1–${w.toRound})`;
+  }
+  return `in ${w.season} (Rounds ${w.fromRound}–${w.toRound})`;
+}
+
+export function unitForScalar(ast: QueryAST): ClaimUnit {
+  const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
+  if (isComparison) {
+    return PACE_METRICS.has(ast.metric) ? "absolute_delta" : "relative_delta";
+  }
+  if (PACE_METRICS.has(ast.metric)) return "seconds";
+  if (ast.metric === "points_total") return "points";
+  if (ast.metric === "points_per_round") return "points_per_round";
   return "count";
 }
 
-function formatProseValue(value: number, unit: ClaimUnit): string {
-  switch (unit) {
-    case "ratio":
-      return `${(value * 100).toFixed(1)}%`;
-    case "relative_delta":
-      return `${Math.abs(value * 100).toFixed(1)}%`;
-    case "absolute_delta":
-      return `${Math.abs(value * 100).toFixed(1)} pp`;
-    case "eur":
-      return `€${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    case "count":
-      return Math.round(value).toLocaleString("en-US");
+function formatEndpoint(value: number, metric: MetricName): string {
+  if (PACE_METRICS.has(metric)) return `${value.toFixed(3)}s`;
+  if (metric === "points_total") {
+    return Number.isInteger(value) ? `${value} points` : `${value.toFixed(1)} points`;
   }
-}
-
-function formatEndpointValue(value: number, metric: MetricName): string {
-  if (RATIO_METRICS.has(metric)) return `${(value * 100).toFixed(1)}%`;
-  if (metric === "revenue_eur") {
-    return `€${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
+  if (metric === "points_per_round") return `${value.toFixed(2)} pts/rd`;
   return Math.round(value).toLocaleString("en-US");
 }
 
-function buildProse(
-  ast: QueryAST,
-  value: number,
-  unit: ClaimUnit,
-  endpoints?: { readonly baseline: number; readonly current: number },
-): string {
+function buildProse(ast: QueryAST, value: number, unit: ClaimUnit, row: SqlRow): string {
   const metricTitle = METRIC_TITLES[ast.metric];
-  const scope = describeScope(ast.filters);
-  const formatted = formatProseValue(value, unit);
+  const scope = describeFilters(ast.filters);
+  const winLabel = describeWindow(ast.window);
+  const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
 
-  if (ast.comparisonWindow) {
-    const priorDays = windowLengthDays(ast.comparisonWindow);
-    const verb = value < -0.0005 ? "fell" : value > 0.0005 ? "rose" : "stayed flat";
-    if (endpoints) {
-      const fromStr = formatEndpointValue(endpoints.baseline, ast.metric);
-      const toStr = formatEndpointValue(endpoints.current, ast.metric);
-      const signedDelta = value < 0 ? `−${formatted}` : value > 0 ? `+${formatted}` : formatted;
-      return `${metricTitle} ${scope} ${verb} from ${fromStr} to ${toStr} (${signedDelta}) vs the previous ${priorDays} days (${ast.window.start} to ${ast.window.end}).`;
+  if (isComparison) {
+    const baseVal = toFiniteNumber(row["baseline_value"]);
+    const currVal = toFiniteNumber(row["current_value"]);
+    const baseDesc = ast.comparisonFilters?.length
+      ? `vs ${describeFilters(ast.comparisonFilters).replace(/^for /, "")}`
+      : ast.comparisonWindow
+        ? `vs ${describeWindow(ast.comparisonWindow)}`
+        : "vs baseline";
+
+    if (unit === "absolute_delta" && baseVal !== null && currVal !== null) {
+      const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+      const cmpWord = value < -0.002 ? "was faster" : value > 0.002 ? "was slower" : "matched pace";
+      return `${metricTitle} ${scope} ${cmpWord} ${baseDesc} ${winLabel} (${currVal.toFixed(3)}s vs ${baseVal.toFixed(3)}s, ${sign}${Math.abs(value).toFixed(3)}s).`;
     }
-    return `${metricTitle} ${scope} ${verb} ${formatted} vs the previous ${priorDays} days (${ast.window.start} to ${ast.window.end}).`;
+
+    const absPct = `${Math.abs(value * 100).toFixed(1)}%`;
+    const verb = value < -0.002 ? "fell" : value > 0.002 ? "rose" : "held steady";
+    if (baseVal !== null && currVal !== null) {
+      const signed = value < 0 ? `−${absPct}` : `+${absPct}`;
+      return `${metricTitle} ${scope} ${verb} from ${formatEndpoint(baseVal, ast.metric)} to ${formatEndpoint(currVal, ast.metric)} (${signed}) ${winLabel} ${baseDesc}.`;
+    }
+    return `${metricTitle} ${scope} ${verb} ${absPct} ${winLabel} ${baseDesc}.`;
   }
 
-  const verb = unit === "count" ? "reached" : "was";
-  return `${metricTitle} ${scope} ${verb} ${formatted} from ${ast.window.start} to ${ast.window.end}.`;
+  return `${metricTitle} ${scope} ${winLabel} was ${formatEndpoint(value, ast.metric)}.`;
 }
 
 /**
- * Builds a validated StructuredClaim from a scalar QueryAST and its DuckDB result.
- * Returns null for grouped queries (`groupBy.length > 0`) or empty results.
+ * Builds a structured verifiable claim from a scalar QueryAST and its live
+ * DuckDB result row. Returns null when `groupBy` is non-empty or empty rows.
  */
 export function buildClaimFromResult(
   rawAst: QueryASTInput,
@@ -131,28 +131,25 @@ export function buildClaimFromResult(
   const ast = QueryASTSchema.parse(rawAst);
   if (ast.groupBy.length > 0) return null;
 
-  const firstRow = result.rows[0];
-  if (!firstRow) return null;
+  const row = result.rows[0];
+  if (!row) return null;
 
   const unit = unitForScalar(ast);
-  const col = ast.comparisonWindow ? "delta_rel" : "value";
-  const claimedValue = toFiniteNumber(firstRow[col]);
-  if (claimedValue === null) return null;
+  const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
+  const col = isComparison ? (unit === "absolute_delta" ? "delta_abs" : "delta_rel") : "value";
 
-  const baseline = ast.comparisonWindow ? toFiniteNumber(firstRow["baseline_value"]) : null;
-  const current = ast.comparisonWindow ? toFiniteNumber(firstRow["current_value"]) : null;
-  const endpoints = baseline !== null && current !== null ? { baseline, current } : undefined;
+  const val = toFiniteNumber(row[col]);
+  if (val === null) return null;
 
-  const scope = describeScope(ast.filters);
-  const title = `${METRIC_TITLES[ast.metric]} ${scope}`;
-  const prose = buildProse(ast, claimedValue, unit, endpoints);
+  const scope = describeFilters(ast.filters);
+  const title = `${METRIC_TITLES[ast.metric]} ${scope}`.slice(0, 96);
 
   return StructuredClaimSchema.parse({
-    id: `claim_${ast.metric}_${ast.window.start}_${ast.window.end}`,
+    id: `query-${ast.metric}`,
     title,
     ast,
-    claimedValue,
+    claimedValue: val,
     unit,
-    prose,
+    prose: buildProse(ast, val, unit, row),
   });
 }

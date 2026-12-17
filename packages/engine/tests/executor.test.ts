@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CHECKOUT_SESSIONS_SCHEMA, DATASET_WINDOWS, detectSimpsonParadox } from "../src/index.js";
+import { detectSimpsonParadox, F1_TABLE_SCHEMAS } from "../src/index.js";
 import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
 
-describe("DuckDB-WASM execution against Socarrat & Co.", () => {
+describe("DuckDB-WASM execution against F1 2023–2025 snapshot", () => {
   let session: NodeDuckDbSession;
 
   beforeAll(async () => {
@@ -13,82 +13,60 @@ describe("DuckDB-WASM execution against Socarrat & Co.", () => {
     session.close();
   });
 
-  it("executes DE comparison query and confirms Simpson's Paradox via real SQL", () => {
-    const aggResult = session.queryAst({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      comparisonWindow: DATASET_WINDOWS.baseline,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: [],
+  it("proves 2023 Dutch GP LAW vs TSU Simpson's paradox in real SQL", () => {
+    const agg = session.queryAst({
+      metric: "avg_lap_time",
+      method: "weighted",
+      window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+      filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+      comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
+    });
+    const deltaAbs = Number(agg.rows[0]?.["delta_abs"]);
+    expect(deltaAbs).toBeGreaterThan(0.1);
+
+    const byCompound = session.queryAst({
+      metric: "avg_lap_time",
+      method: "weighted",
+      window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+      filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+      comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
+      groupBy: ["compound"],
     });
 
-    const aggRow = aggResult.rows[0];
-    expect(aggRow).toBeDefined();
-    const aggDeltaAbs = Number(aggRow?.["delta_abs"]);
-    const aggDeltaRel = Number(aggRow?.["delta_rel"]);
-    expect(aggDeltaAbs).toBeLessThan(0);
-    expect(aggDeltaRel).toBeLessThan(-0.15);
-
-    const byDeviceResult = session.queryAst({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      comparisonWindow: DATASET_WINDOWS.baseline,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: ["device"],
+    const subgroups = byCompound.rows.flatMap((row) => {
+      const bSample = Number(row["baseline_sample"] ?? 0);
+      const cSample = Number(row["current_sample"] ?? 0);
+      if (bSample < 3 || cSample < 3) return [];
+      return [{ segment: String(row["compound"]), deltaAbs: Number(row["delta_abs"]) }];
     });
 
-    expect(byDeviceResult.rows).toHaveLength(2);
-    const subgroups = byDeviceResult.rows.map((row) => ({
-      segment: String(row["device"]),
-      deltaAbs: Number(row["delta_abs"]),
-    }));
-
-    const simpsonIssue = detectSimpsonParadox(aggDeltaAbs, subgroups);
-    expect(simpsonIssue).not.toBeNull();
-    expect(simpsonIssue?.code).toBe("SIMPSON_PARADOX");
+    expect(subgroups).toHaveLength(2);
+    const simpson = detectSimpsonParadox(deltaAbs, subgroups);
+    expect(simpson?.code).toBe("SIMPSON_PARADOX");
   });
 
-  it("proves avg_of_ratios produces a measurably different value from ratio_of_sums", () => {
-    const valid = session.queryAst({
-      metric: "checkout_conversion",
-      method: "ratio_of_sums",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: [],
+  it("proves avg_of_race_means diverges cleanly from weighted lap average for 2025 BOR", () => {
+    const weighted = session.queryAst({
+      metric: "avg_lap_time",
+      method: "weighted",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
+    });
+    const unweighted = session.queryAst({
+      metric: "avg_lap_time",
+      method: "avg_of_race_means",
+      window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
     });
 
-    const invalid = session.queryAst({
-      metric: "checkout_conversion",
-      method: "avg_of_ratios",
-      window: DATASET_WINDOWS.current,
-      filters: [{ field: "market", op: "eq", value: "DE" }],
-      groupBy: [],
-    });
-
-    const validVal = Number(valid.rows[0]?.["value"]);
-    const invalidVal = Number(invalid.rows[0]?.["value"]);
-
-    expect(validVal).toBeGreaterThan(0);
-    expect(invalidVal).toBeGreaterThan(0);
-    // Weekend volume spikes with lower CVR cause unweighted daily average to diverge from true ratio
-    expect(Math.abs(validVal - invalidVal)).toBeGreaterThan(0.001);
+    const wVal = Number(weighted.rows[0]?.["value"]);
+    const uVal = Number(unweighted.rows[0]?.["value"]);
+    expect(uVal - wVal).toBeGreaterThan(1.0);
   });
 
-  it("loads checkout_sessions with the exact shared typed schema (event_date DATE)", () => {
-    const described = session.querySql("DESCRIBE checkout_sessions");
-    const actualSchema = described.rows.map((r) => [
-      String(r["column_name"]),
-      String(r["column_type"]),
-    ]);
-
-    expect(actualSchema).toEqual(CHECKOUT_SESSIONS_SCHEMA);
-
-    // Ensure DATE values normalize cleanly to YYYY-MM-DD strings
-    const sample = session.querySql(
-      "SELECT event_date FROM checkout_sessions ORDER BY event_date DESC LIMIT 1",
-    );
-    expect(sample.rows[0]?.["event_date"]).toBe("2026-03-01");
+  it("loads laps table with the exact shared typed schema", () => {
+    const described = session.querySql("DESCRIBE laps");
+    const columns = described.rows.map((r) => [String(r["column_name"]), String(r["column_type"])]);
+    expect(columns).toEqual(F1_TABLE_SCHEMAS.laps.map(([c, t]) => [c, t]));
   });
 });

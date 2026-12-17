@@ -1,283 +1,145 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  DATASET_WINDOWS,
-  findSimpsonParadoxes,
-  type StructuredClaimInput,
-  verifyClaim,
-} from "../src/index.js";
+import { verifyClaim } from "../src/index.js";
 import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
 
-const DE = { field: "market", op: "eq", value: "DE" } as const;
-
-const deDropAst = {
-  metric: "checkout_conversion",
-  method: "ratio_of_sums",
-  window: DATASET_WINDOWS.current,
-  comparisonWindow: DATASET_WINDOWS.baseline,
-  filters: [DE],
-} as const;
-
-describe("verifyClaim — three-layer verification against real DuckDB", () => {
+describe("3-layer F1 verifyClaim pipeline", () => {
   let session: NodeDuckDbSession;
-  let trueDeltaRel: number;
-  let trueCurrent: number;
 
   beforeAll(async () => {
     session = await createNodeDuckDbSession();
-    const row = session.queryAst(deDropAst).rows[0];
-    trueDeltaRel = Number(row?.["delta_rel"]);
-    trueCurrent = Number(row?.["current_value"]);
   }, 30_000);
 
-  afterAll(() => session.close());
+  afterAll(() => {
+    session.close();
+  });
 
-  const pct = (v: number, d = 0) => (Math.abs(v) * 100).toFixed(d);
+  it("verifies honest Haas F1 Team claims without choking on 'F1' token", async () => {
+    const res = await verifyClaim(
+      {
+        id: "haas-pts-2025",
+        title: "Haas F1 Team 2025 points",
+        ast: {
+          metric: "points_total",
+          method: "sum",
+          window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+          filters: [{ field: "team_name", op: "eq", value: "Haas F1 Team" }],
+        },
+        claimedValue: 79,
+        unit: "points",
+        prose: "Haas F1 Team scored 79 points across Rounds 1–24 in 2025.",
+      },
+      session,
+    );
+    expect(res.status).toBe("verified");
+    expect(res.issues).toEqual([]);
+  });
 
-  it("verifies a true claim, with a Simpson's paradox caveat by device", async () => {
-    const claim: StructuredClaimInput = {
-      id: "de-drop",
-      title: "DE checkout conversion",
-      ast: deDropAst,
-      claimedValue: trueDeltaRel,
-      unit: "relative_delta",
-      prose: `Checkout conversion in DE fell ${pct(trueDeltaRel)}% versus the previous 30 days.`,
+  it("computes weighted correctedValue when AVG_OF_RATIOS fails", async () => {
+    const res = await verifyClaim(
+      {
+        id: "bor-avg-means",
+        title: "BOR 2025 unweighted race means",
+        ast: {
+          metric: "avg_lap_time",
+          method: "avg_of_race_means",
+          window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+          filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
+        },
+        claimedValue: 88.569,
+        unit: "seconds",
+        prose: "Across 2025 Rounds 1–24, Bortoleto averaged 88.569s per lap.",
+      },
+      session,
+    );
+    expect(res.status).toBe("rejected");
+    expect(res.issues.map((i) => i.code)).toContain("AVG_OF_RATIOS");
+    expect(res.correctedValue).toBeCloseTo(87.497, 2);
+    expect(res.correctedValue).not.toBeCloseTo(res.actualValue ?? 0, 1);
+  });
+
+  it("computes equal-round correctedValue on INCOMPARABLE_WINDOWS", async () => {
+    const res = await verifyClaim(
+      {
+        id: "ver-r12-vs-r24",
+        title: "VER 2025 R1-12 vs 2024 R1-24",
+        ast: {
+          metric: "points_total",
+          method: "sum",
+          window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 12 },
+          comparisonWindow: { kind: "rounds", season: 2024, fromRound: 1, toRound: 24 },
+          filters: [{ field: "driver_code", op: "eq", value: "VER" }],
+        },
+        claimedValue: -0.6224,
+        unit: "relative_delta",
+        prose:
+          "Verstappen's scoring dropped 62.2% from 437 in 2024 Rounds 1–24 to 165 in 2025 Rounds 1–12.",
+      },
+      session,
+    );
+    expect(res.status).toBe("rejected");
+    expect(res.issues.map((i) => i.code)).toEqual(["INCOMPARABLE_WINDOWS"]);
+    expect(res.correctedValue).toBeCloseTo(-0.3529, 3);
+  });
+
+  it("rejects false causal prose on Simpson's paradox while passing neutral prose as caveat", async () => {
+    const baseAst = {
+      metric: "avg_lap_time" as const,
+      method: "weighted" as const,
+      window: { kind: "rounds" as const, season: 2023 as const, fromRound: 13, toRound: 13 },
+      filters: [{ field: "driver_code" as const, op: "eq" as const, value: "LAW" }],
+      comparisonFilters: [{ field: "driver_code" as const, op: "eq" as const, value: "TSU" }],
     };
 
-    const result = await verifyClaim(claim, session);
-
-    expect(result.status).toBe("verified");
-    expect(result.issues.filter((i) => i.severity === "error")).toEqual([]);
-    const simpson = result.issues.find((i) => i.code === "SIMPSON_PARADOX");
-    expect(simpson?.severity).toBe("warning");
-    expect(simpson?.message).toContain("By device");
-  });
-
-  it("Layer 1 rejects a number that the data does not support", async () => {
-    const result = await verifyClaim(
+    const falseCausal = await verifyClaim(
       {
-        id: "de-drop-inflated",
-        title: "DE checkout conversion",
-        ast: deDropAst,
-        claimedValue: -0.42,
-        unit: "relative_delta",
-        prose: "Checkout conversion in DE fell 42% versus the previous 30 days.",
+        id: "simpson-bad",
+        title: "LAW vs TSU",
+        ast: baseAst,
+        claimedValue: 0.126,
+        unit: "absolute_delta",
+        prose:
+          "At 2023 Round 13, Tsunoda beat Lawson (80.140s vs 80.266s) because Tsunoda was faster on Soft and Intermediate tyres.",
       },
       session,
     );
+    expect(falseCausal.status).toBe("rejected");
+    expect(falseCausal.issues.map((i) => i.code)).toContain("CONTRADICTED_CAUSAL_PROSE");
 
-    expect(result.status).toBe("rejected");
-    const codes = result.issues.map((i) => i.code);
-    expect(codes).toContain("VALUE_MISMATCH");
-    expect(codes).toContain("UNGROUNDED_PROSE_NUMBER"); // "42" is not a verified number
-  });
-
-  it("Layer 2 catches avg_of_ratios even though Layer 1 reproduces its number", async () => {
-    const ast = {
-      metric: "checkout_conversion",
-      method: "avg_of_ratios",
-      window: DATASET_WINDOWS.current,
-      filters: [DE],
-    } as const;
-    const ownNumber = Number(session.queryAst(ast).rows[0]?.["value"]);
-
-    const result = await verifyClaim(
+    const neutral = await verifyClaim(
       {
-        id: "de-avg",
-        title: "DE conversion",
-        ast,
-        claimedValue: ownNumber,
-        unit: "ratio",
-        prose: `DE converts at ${pct(ownNumber, 1)}%.`,
+        id: "simpson-neutral",
+        title: "LAW vs TSU",
+        ast: baseAst,
+        claimedValue: 0.126,
+        unit: "absolute_delta",
+        prose:
+          "At 2023 Round 13, Lawson averaged 80.266s vs Tsunoda's 80.140s (+0.126s overall), even though Lawson was faster on both Soft and Intermediate compounds.",
       },
       session,
     );
-
-    expect(result.status).toBe("rejected");
-    expect(result.issues.some((i) => i.layer === 1)).toBe(false);
-    expect(result.issues.map((i) => i.code)).toContain("AVG_OF_RATIOS");
+    expect(neutral.status).toBe("verified");
+    expect(neutral.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
   });
 
-  it("Layer 3 rejects a correct number wrapped in an invented one", async () => {
-    const result = await verifyClaim(
+  it("flags invented prose numbers without striking headline on L3-only errors", async () => {
+    const res = await verifyClaim(
       {
-        id: "de-current",
-        title: "DE conversion now",
-        ast: { ...deDropAst, comparisonWindow: undefined },
-        claimedValue: trueCurrent,
-        unit: "ratio",
-        prose: `DE converts at ${pct(trueCurrent, 1)}%, mostly because 64% of shoppers abandon at payment.`,
-      },
-      session,
-    );
-
-    expect(result.status).toBe("rejected");
-    expect(result.issues).toHaveLength(1);
-    expect(result.issues[0]?.code).toBe("UNGROUNDED_PROSE_NUMBER");
-    expect(result.issues[0]?.message).toContain('"64"');
-  });
-
-  it("rejects dates in the text that are outside the query windows", async () => {
-    const result = await verifyClaim(
-      {
-        id: "de-date",
-        title: "DE conversion now",
-        ast: { ...deDropAst, comparisonWindow: undefined },
-        claimedValue: trueCurrent,
-        unit: "ratio",
-        prose: `Since 2026-02-14, DE converts at ${pct(trueCurrent, 1)}%.`,
-      },
-      session,
-    );
-
-    expect(result.status).toBe("rejected");
-    expect(result.issues[0]?.message).toContain("2026-02-14");
-  });
-
-  it("refuses malformed claims (delta unit without a comparison window)", async () => {
-    await expect(
-      verifyClaim(
-        {
-          id: "bad",
-          title: "bad",
-          ast: { ...deDropAst, comparisonWindow: undefined },
-          claimedValue: -0.2,
-          unit: "relative_delta",
-          prose: "Fell 20%.",
+        id: "nor-ungrounded",
+        title: "Norris 2025 points",
+        ast: {
+          metric: "points_total",
+          method: "sum",
+          window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+          filters: [{ field: "driver_code", op: "eq", value: "NOR" }],
         },
-        session,
-      ),
-    ).rejects.toThrow();
-  });
-
-  it("findSimpsonParadoxes returns the exact triggering dimension (device in DE, market on synthetic data)", async () => {
-    const deFindings = await findSimpsonParadoxes(deDropAst, session);
-    expect(deFindings).toHaveLength(1);
-    expect(deFindings[0]?.dimension).toBe("device");
-    expect(deFindings[0]?.issue.code).toBe("SIMPSON_PARADOX");
-    expect(deFindings[0]?.issue.severity).toBe("warning");
-
-    // Synthetic executor where Simpson's paradox occurs on `market`
-    const marketFindings = await findSimpsonParadoxes(
-      {
-        metric: "checkout_conversion",
-        method: "ratio_of_sums",
-        window: DATASET_WINDOWS.current,
-        comparisonWindow: DATASET_WINDOWS.baseline,
-        filters: [{ field: "device", op: "eq", value: "mobile" }],
-      },
-      {
-        queryAst(ast) {
-          const group = ast.groupBy?.[0];
-          if (!group) {
-            return { rows: [{ delta_abs: -0.05 }], sql: "", durationMs: 0, rowCount: 1 };
-          }
-          if (group === "market") {
-            return {
-              rows: [
-                { market: "DE", delta_abs: 0.02 },
-                { market: "ES", delta_abs: 0.03 },
-              ],
-              sql: "",
-              durationMs: 0,
-              rowCount: 2,
-            };
-          }
-          return {
-            rows: [
-              { [group]: "a", delta_abs: -0.02 },
-              { [group]: "b", delta_abs: -0.03 },
-            ],
-            sql: "",
-            durationMs: 0,
-            rowCount: 2,
-          };
-        },
-      },
-    );
-
-    expect(marketFindings).toHaveLength(1);
-    expect(marketFindings[0]?.dimension).toBe("market");
-  });
-
-  it("Layer 3 rejects contradicted causal prose on Simpson segments but allows accurate subgroup prose", async () => {
-    const badCausal = await verifyClaim(
-      {
-        id: "de-bad-causal",
-        title: "DE conversion drop",
-        ast: deDropAst,
-        claimedValue: trueDeltaRel,
-        unit: "relative_delta",
-        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days because desktop and mobile both got worse.`,
+        claimedValue: 423,
+        unit: "points",
+        prose: "Norris scored 423 points across Rounds 1–24 in 2025, winning by 14 points.",
       },
       session,
     );
-    expect(badCausal.status).toBe("rejected");
-    expect(badCausal.issues.map((i) => i.code)).toContain("CONTRADICTED_CAUSAL_PROSE");
-
-    const accurateSubgroup = await verifyClaim(
-      {
-        id: "de-good-causal",
-        title: "DE conversion drop",
-        ast: deDropAst,
-        claimedValue: trueDeltaRel,
-        unit: "relative_delta",
-        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days, even though desktop and mobile both improved.`,
-      },
-      session,
-    );
-    expect(accurateSubgroup.status).toBe("verified");
-    expect(accurateSubgroup.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
-
-    const noSegments = await verifyClaim(
-      {
-        id: "de-no-segments",
-        title: "DE conversion drop",
-        ast: deDropAst,
-        claimedValue: trueDeltaRel,
-        unit: "relative_delta",
-        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days.`,
-      },
-      session,
-    );
-    expect(noSegments.status).toBe("verified");
-    expect(noSegments.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
-  });
-
-  it.each([
-    "as desktop's share of sessions dropped",
-    "as desktop traffic fell",
-    "because the device mix shifted and mobile volume grew",
-  ])("Layer 3 does not read honest mix-shift prose as a causal claim: %s", async (tail) => {
-    const result = await verifyClaim(
-      {
-        id: "de-mix-shift",
-        title: "DE conversion drop",
-        ast: deDropAst,
-        claimedValue: trueDeltaRel,
-        unit: "relative_delta",
-        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days ${tail}.`,
-      },
-      session,
-    );
-    expect(result.status).toBe("verified");
-    expect(result.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
-  });
-
-  it("names contradicted segments in plain English", async () => {
-    const result = await verifyClaim(
-      {
-        id: "de-bad-causal-message",
-        title: "DE conversion drop",
-        ast: deDropAst,
-        claimedValue: trueDeltaRel,
-        unit: "relative_delta",
-        prose: `DE conversion fell ${pct(Math.abs(trueDeltaRel), 1)}% vs the previous 30 days because desktop and mobile both got worse.`,
-      },
-      session,
-    );
-    const causal = result.issues.find((i) => i.code === "CONTRADICTED_CAUSAL_PROSE");
-    expect(causal?.message).toBe(
-      "The text claims desktop and mobile worsened, but the data shows desktop and mobile actually improved.",
-    );
+    expect(res.status).toBe("rejected");
+    expect(res.issues.map((i) => i.code)).toEqual(["UNGROUNDED_PROSE_NUMBER"]);
+    expect(res.correctedValue).toBeUndefined();
   });
 });

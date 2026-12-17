@@ -1,5 +1,8 @@
-import { DATASET_WINDOWS } from "../dataset/schema.js";
 import {
+  DEFAULT_F1_WINDOWS,
+  type F1Window,
+  type FilterField,
+  FilterFieldSchema,
   type FilterPredicate,
   type GroupByDimension,
   GroupByDimensionSchema,
@@ -17,9 +20,74 @@ export interface SerializedQueryState {
   readonly question?: string;
 }
 
+function serializeWindowParams(params: URLSearchParams, prefix: string, win: F1Window): void {
+  params.set(`${prefix}kind`, win.kind);
+  params.set(`${prefix}season`, String(win.season));
+  if (win.kind === "rounds") {
+    params.set(`${prefix}from`, String(win.fromRound));
+    params.set(`${prefix}to`, String(win.toRound));
+  } else {
+    params.set(`${prefix}round`, String(win.round));
+    params.set(`${prefix}stint`, String(win.stintNumber));
+  }
+}
+
+function parseWindowParams(params: URLSearchParams, prefix: string): F1Window | null {
+  const kind = params.get(`${prefix}kind`);
+  const season = Number(params.get(`${prefix}season`));
+  if (kind === "rounds" && (season === 2023 || season === 2024 || season === 2025)) {
+    const fromRound = Number(params.get(`${prefix}from`) ?? "1");
+    const toRound = Number(params.get(`${prefix}to`) ?? (season === 2023 ? "22" : "24"));
+    return { kind: "rounds", season, fromRound, toRound };
+  }
+  if (kind === "stint" && (season === 2023 || season === 2024 || season === 2025)) {
+    const round = Number(params.get(`${prefix}round`) ?? "1");
+    const stintNumber = Number(params.get(`${prefix}stint`) ?? "1");
+    return { kind: "stint", season, round, stintNumber };
+  }
+  return null;
+}
+
+function serializeFilterGroup(
+  params: URLSearchParams,
+  prefix: string,
+  filters: readonly FilterPredicate[],
+): void {
+  for (const filter of filters) {
+    const val = filter.op === "in" ? filter.values.join(",") : filter.value;
+    params.set(`${prefix}${filter.field}`, val);
+  }
+}
+
+function parseFilterGroup(params: URLSearchParams, prefix: string): FilterPredicate[] {
+  const fields: readonly FilterField[] = [
+    "driver_code",
+    "team_name",
+    "compound",
+    "weather",
+    "circuit_short_name",
+    "session_name",
+  ];
+  const filters: FilterPredicate[] = [];
+  for (const field of fields) {
+    if (!FilterFieldSchema.safeParse(field).success) continue;
+    const raw = params.get(`${prefix}${field}`)?.trim();
+    if (!raw) continue;
+    const parts = raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (parts.length === 1 && parts[0] !== undefined) {
+      filters.push({ field, op: "eq", value: parts[0] });
+    } else if (parts.length > 1) {
+      filters.push({ field, op: "in", values: parts });
+    }
+  }
+  return filters;
+}
+
 /**
- * Serializes a QueryAST and UI surface mode into readable URLSearchParams
- * so any view or receipt can be shared via a plain link.
+ * Serializes an F1 QueryAST and UI surface mode into readable URLSearchParams.
  */
 export function serializeQueryStateToParams(
   rawAst: QueryASTInput,
@@ -30,17 +98,16 @@ export function serializeQueryStateToParams(
 
   params.set("metric", ast.metric);
   params.set("method", ast.method);
-  params.set("start", ast.window.start);
-  params.set("end", ast.window.end);
+  serializeWindowParams(params, "w_", ast.window);
 
   if (ast.comparisonWindow) {
-    params.set("cStart", ast.comparisonWindow.start);
-    params.set("cEnd", ast.comparisonWindow.end);
+    serializeWindowParams(params, "cw_", ast.comparisonWindow);
   }
 
-  for (const filter of ast.filters) {
-    const val = filter.op === "in" ? filter.values.join(",") : filter.value;
-    params.set(filter.field, val);
+  serializeFilterGroup(params, "f_", ast.filters);
+
+  if (ast.comparisonFilters && ast.comparisonFilters.length > 0) {
+    serializeFilterGroup(params, "cf_", ast.comparisonFilters);
   }
 
   if (ast.groupBy.length > 0) {
@@ -62,26 +129,8 @@ export function serializeQueryStateToParams(
   return params;
 }
 
-function parseFilterParam(
-  params: URLSearchParams,
-  field: "market" | "device" | "product_line",
-): FilterPredicate | null {
-  const raw = params.get(field)?.trim();
-  if (!raw) return null;
-  const parts = raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-  if (parts.length === 0) return null;
-  if (parts.length === 1 && parts[0] !== undefined) {
-    return { field, op: "eq", value: parts[0] };
-  }
-  return { field, op: "in", values: parts };
-}
-
 /**
- * Reconstructs a validated QueryAST + surface mode from URLSearchParams.
- * Returns null if the URL does not contain a valid query specification.
+ * Reconstructs a validated F1 QueryAST + surface mode from URLSearchParams.
  */
 export function deserializeQueryStateFromParams(
   params: URLSearchParams,
@@ -90,16 +139,10 @@ export function deserializeQueryStateFromParams(
   const method = params.get("method");
   if (!metric || !method) return null;
 
-  const start = params.get("start") ?? DATASET_WINDOWS.current.start;
-  const end = params.get("end") ?? DATASET_WINDOWS.current.end;
-  const cStart = params.get("cStart");
-  const cEnd = params.get("cEnd");
-
-  const filters: FilterPredicate[] = [];
-  for (const field of ["market", "device", "product_line"] as const) {
-    const pred = parseFilterParam(params, field);
-    if (pred) filters.push(pred);
-  }
+  const window = parseWindowParams(params, "w_") ?? DEFAULT_F1_WINDOWS.season2025Full;
+  const comparisonWindow = parseWindowParams(params, "cw_");
+  const filters = parseFilterGroup(params, "f_");
+  const comparisonFilters = parseFilterGroup(params, "cf_");
 
   const groupByRaw = params.get("groupBy");
   const groupBy: GroupByDimension[] = [];
@@ -115,16 +158,21 @@ export function deserializeQueryStateFromParams(
   const candidate: Record<string, unknown> = {
     metric,
     method,
-    window: { start, end },
+    window,
     filters,
     groupBy,
   };
-  if (cStart && cEnd) {
-    candidate["comparisonWindow"] = { start: cStart, end: cEnd };
+
+  if (comparisonWindow) {
+    candidate["comparisonWindow"] = comparisonWindow;
   }
+  if (comparisonFilters.length > 0) {
+    candidate["comparisonFilters"] = comparisonFilters;
+  }
+
   const orderByRaw = params.get("orderBy");
   if (orderByRaw) {
-    const parsedOrder = OrderBySchema.safeParse(orderByRaw);
+    const parsedOrder = OrderBySchema.safeParse(orderByRaw.trim());
     if (parsedOrder.success) {
       candidate["orderBy"] = parsedOrder.data;
     }

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildClaimFromResult, DATASET_WINDOWS, verifyClaim } from "../src/index.js";
+import { buildClaimFromResult, verifyClaim } from "../src/index.js";
 import { createNodeDuckDbSession, type NodeDuckDbSession } from "../src/worker/node-executor.js";
 
-describe("buildClaimFromResult", () => {
+describe("F1 buildClaimFromResult", () => {
   let session: NodeDuckDbSession;
 
   beforeAll(async () => {
@@ -13,70 +13,40 @@ describe("buildClaimFromResult", () => {
     session.close();
   });
 
-  it("builds an honest DE comparison claim that verifies with Simpson warning (caveats)", async () => {
+  it("builds a verified-with-caveats claim on 2023 Dutch GP LAW vs TSU", async () => {
     const ast = {
-      metric: "checkout_conversion" as const,
-      method: "ratio_of_sums" as const,
-      window: DATASET_WINDOWS.current,
-      comparisonWindow: DATASET_WINDOWS.baseline,
-      filters: [{ field: "market" as const, op: "eq" as const, value: "DE" }],
+      metric: "avg_lap_time" as const,
+      method: "weighted" as const,
+      window: { kind: "rounds" as const, season: 2023 as const, fromRound: 13, toRound: 13 },
+      filters: [{ field: "driver_code" as const, op: "eq" as const, value: "LAW" }],
+      comparisonFilters: [{ field: "driver_code" as const, op: "eq" as const, value: "TSU" }],
     };
-
-    const execResult = session.queryAst(ast);
-    const claim = buildClaimFromResult(ast, execResult);
+    const res = session.queryAst(ast);
+    const claim = buildClaimFromResult(ast, res);
     expect(claim).not.toBeNull();
     if (!claim) return;
 
-    expect(claim.prose).toBe(
-      "Checkout conversion in Germany fell from 38.7% to 28.6% (−26.0%) vs the previous 30 days (2026-01-31 to 2026-03-01).",
-    );
-
     const verification = await verifyClaim(claim, session);
     expect(verification.status).toBe("verified");
-    expect(verification.issues).toHaveLength(1);
-    expect(verification.issues[0]?.code).toBe("SIMPSON_PARADOX");
-    expect(verification.issues[0]?.severity).toBe("warning");
-    expect(verification.issues[0]?.message).toContain("By device:");
-
-    // Inventing the baseline value (41.2%) must be caught by Layer 3
-    const forgedBaseline = await verifyClaim(
-      {
-        ...claim,
-        prose: claim.prose.replace("38.7%", "41.2%"),
-      },
-      session,
-    );
-    expect(forgedBaseline.status).toBe("rejected");
-    expect(forgedBaseline.issues.map((i) => i.code)).toContain("UNGROUNDED_PROSE_NUMBER");
+    expect(verification.issues.map((i) => i.code)).toEqual(["SIMPSON_PARADOX"]);
   });
 
-  it("builds a clean revenue claim without comparison that verifies with zero issues", async () => {
-    const ast = {
-      metric: "revenue_eur" as const,
+  it("builds a clean verified claim for Norris 2025 championship points and returns null on groupBy", async () => {
+    const scalarAst = {
+      metric: "points_total" as const,
       method: "sum" as const,
-      window: DATASET_WINDOWS.current,
-      filters: [],
+      window: { kind: "rounds" as const, season: 2025 as const, fromRound: 1, toRound: 24 },
+      filters: [{ field: "driver_code" as const, op: "eq" as const, value: "NOR" }],
     };
-
-    const execResult = session.queryAst(ast);
-    const claim = buildClaimFromResult(ast, execResult);
+    const claim = buildClaimFromResult(scalarAst, session.queryAst(scalarAst));
     expect(claim).not.toBeNull();
-    if (!claim) return;
+    if (claim) {
+      const verification = await verifyClaim(claim, session);
+      expect(verification.status).toBe("verified");
+      expect(verification.issues).toEqual([]);
+    }
 
-    const verification = await verifyClaim(claim, session);
-    expect(verification.status).toBe("verified");
-    expect(verification.issues).toEqual([]);
-  });
-
-  it("returns null for grouped queries", () => {
-    const ast = {
-      metric: "checkout_conversion" as const,
-      method: "ratio_of_sums" as const,
-      window: DATASET_WINDOWS.current,
-      groupBy: ["device" as const],
-    };
-
-    const execResult = session.queryAst(ast);
-    expect(buildClaimFromResult(ast, execResult)).toBeNull();
+    const groupedAst = { ...scalarAst, groupBy: ["round_number" as const] };
+    expect(buildClaimFromResult(groupedAst, session.queryAst(groupedAst))).toBeNull();
   });
 });

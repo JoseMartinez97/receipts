@@ -26,17 +26,18 @@ export interface VerificationIssue {
 }
 
 export const ClaimUnitSchema = z.enum([
-  "ratio", // e.g. 0.286 -> "28.6%"
-  "relative_delta", // e.g. -0.261 -> "-26.1%"
-  "absolute_delta", // e.g. -0.101 -> "-10.1 pp"
-  "eur",
-  "count",
+  "seconds", // e.g. 88.160 -> "88.160s"
+  "points", // e.g. 423 -> "423 pts"
+  "points_per_round", // e.g. 17.63 -> "17.63 pts/rd"
+  "relative_delta", // e.g. -0.245 -> "-24.5%"
+  "absolute_delta", // e.g. +0.126 -> "+0.126"
+  "count", // e.g. 7 -> "7"
 ]);
 export type ClaimUnit = z.infer<typeof ClaimUnitSchema>;
 
 /**
- * What the LLM must return instead of free text: one scalar number, the exact
- * query that should reproduce it, and the sentence that will be printed.
+ * Structured claim required instead of free text: one scalar number,
+ * the exact F1 QueryAST that reproduces it, and the prose sentence.
  */
 export const StructuredClaimSchema = z
   .object({
@@ -45,7 +46,7 @@ export const StructuredClaimSchema = z
     ast: QueryASTSchema,
     claimedValue: z.number().finite(),
     unit: ClaimUnitSchema,
-    prose: z.string().min(1).max(500),
+    prose: z.string().min(1).max(600),
   })
   .refine((c) => c.ast.groupBy.length === 0, {
     message: "A claim must be a single number: its AST cannot have groupBy",
@@ -53,8 +54,12 @@ export const StructuredClaimSchema = z
   })
   .refine(
     (c) =>
-      !(c.unit === "relative_delta" || c.unit === "absolute_delta") || !!c.ast.comparisonWindow,
-    { message: "Delta units require a comparisonWindow", path: ["unit"] },
+      !(c.unit === "relative_delta" || c.unit === "absolute_delta") ||
+      Boolean(c.ast.comparisonWindow || c.ast.comparisonFilters),
+    {
+      message: "Delta units require a comparisonWindow or comparisonFilters",
+      path: ["unit"],
+    },
   );
 
 export type StructuredClaim = z.infer<typeof StructuredClaimSchema>;
@@ -69,7 +74,7 @@ export interface VerificationResult {
   readonly issues: readonly VerificationIssue[];
   /** The SQL that was executed for Layer 1 — the receipt's evidence. */
   readonly sql: string;
-  /** Recomputed truth when a fixable L1/L2 error occurred (e.g. ratio_of_sums or matched window). */
+  /** Recomputed truth when a fixable L1/L2 error occurred (e.g. weighted vs avg_of_race_means). */
   readonly correctedValue?: number;
   /** SQL used to compute `correctedValue`. */
   readonly correctedSql?: string;

@@ -1,33 +1,48 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import * as duckdb from "@duckdb/duckdb-wasm/blocking";
 import { compileAstToSql } from "../ast/compiler.js";
 import type { QueryASTInput } from "../ast/schema.js";
-import { DEFAULT_SOCARRAT_SEED, generateSocarratDataset } from "../dataset/socarrat.js";
+import { F1_SNAPSHOT_STATS } from "../dataset/f1.js";
+import type { AstExecutor } from "../verifier/verify.js";
 import type { InitResponsePayload, QueryExecutionResult } from "./protocol.js";
 import {
-  CREATE_CHECKOUT_SESSIONS_SQL,
-  formatSocarratCsv,
+  buildCreateF1TableSql,
+  F1_TABLE_NAMES,
+  registeredFileName,
   runQuerySqlSync,
-  SOCARRAT_CSV_FILENAME,
 } from "./shared.js";
 
 const require = createRequire(import.meta.url);
 
-export interface NodeDuckDbSession {
+export interface NodeDuckDbOptions {
+  readonly dataDir?: string;
+}
+
+export interface NodeDuckDbSession extends AstExecutor {
   readonly initInfo: InitResponsePayload;
   queryAst(ast: QueryASTInput): QueryExecutionResult;
   querySql(sql: string): QueryExecutionResult;
   close(): void;
 }
 
+export function defaultF1DataDir(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  return path.resolve(here, "..", "..", "..", "..", "data", "f1");
+}
+
 /**
- * Real DuckDB-WASM execution engine for Node (Vitest, CI evals, and benchmarks).
- * Uses the exact same CSV loader and typed schema as the browser executor.
+ * Real DuckDB-WASM execution engine for Node (Vitest, CI evals, benchmarks).
+ * Loads the exact 2023–2025 F1 `.csv.gz` snapshot tables via the same typed DDL
+ * as the browser session, with extension auto-loading disabled for offline parity.
  */
 export async function createNodeDuckDbSession(
-  seed: number = DEFAULT_SOCARRAT_SEED,
+  options: NodeDuckDbOptions = {},
 ): Promise<NodeDuckDbSession> {
   const start = performance.now();
+  const dataDir = options.dataDir ?? defaultF1DataDir();
 
   const bundles: duckdb.DuckDBBundles = {
     mvp: {
@@ -44,16 +59,24 @@ export async function createNodeDuckDbSession(
   const db = await duckdb.createDuckDB(bundles, logger, duckdb.NODE_RUNTIME);
   await db.instantiate();
 
-  const rows = generateSocarratDataset({ seed });
-  db.registerFileText(SOCARRAT_CSV_FILENAME, formatSocarratCsv(rows));
-
   const conn = db.connect();
-  conn.query(CREATE_CHECKOUT_SESSIONS_SQL);
+  conn.query("SET autoinstall_known_extensions=false; SET autoload_known_extensions=false;");
+
+  for (const table of F1_TABLE_NAMES) {
+    const gzPath = path.join(dataDir, `${table}.csv.gz`);
+    const bytes = new Uint8Array(readFileSync(gzPath));
+    const filename = registeredFileName(table, bytes);
+    db.registerFileBuffer(filename, bytes);
+    conn.query(buildCreateF1TableSql(table, filename));
+  }
 
   const initInfo: InitResponsePayload = {
-    totalRows: rows.length,
+    totalRows: F1_SNAPSHOT_STATS.cleanLaps,
+    cleanLaps: F1_SNAPSHOT_STATS.cleanLaps,
+    resultsRows: F1_SNAPSHOT_STATS.resultsRows,
+    pitStopRows: F1_SNAPSHOT_STATS.pitStopRows,
+    gpRaces: F1_SNAPSHOT_STATS.gpRaces,
     loadDurationMs: Math.round((performance.now() - start) * 100) / 100,
-    seed,
   };
 
   function querySql(sql: string): QueryExecutionResult {

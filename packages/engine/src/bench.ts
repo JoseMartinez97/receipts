@@ -1,65 +1,63 @@
 import type { QueryAST } from "./ast/schema.js";
-import { DATASET_WINDOWS } from "./dataset/schema.js";
 import { createNodeDuckDbSession } from "./worker/node-executor.js";
 
 async function runBench() {
   const session = await createNodeDuckDbSession();
-  const { totalRows, loadDurationMs, seed } = session.initInfo;
+  const { cleanLaps, resultsRows, loadDurationMs } = session.initInfo;
 
   const queries: Array<{ name: string; ast: QueryAST }> = [
     {
-      name: "DE checkout conversion YoP (ratio_of_sums)",
+      name: "2023 Dutch GP LAW vs TSU weighted pace",
       ast: {
-        metric: "checkout_conversion",
-        method: "ratio_of_sums",
-        window: DATASET_WINDOWS.current,
-        comparisonWindow: DATASET_WINDOWS.baseline,
-        filters: [{ field: "market", op: "eq", value: "DE" }],
+        metric: "avg_lap_time",
+        method: "weighted",
+        window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+        filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+        comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
         groupBy: [],
       },
     },
     {
-      name: "DE checkout conversion by device (Simpson check)",
+      name: "2023 Dutch GP LAW vs TSU by compound (Simpson check)",
       ast: {
-        metric: "checkout_conversion",
-        method: "ratio_of_sums",
-        window: DATASET_WINDOWS.current,
-        comparisonWindow: DATASET_WINDOWS.baseline,
-        filters: [{ field: "market", op: "eq", value: "DE" }],
-        groupBy: ["device"],
+        metric: "avg_lap_time",
+        method: "weighted",
+        window: { kind: "rounds", season: 2023, fromRound: 13, toRound: 13 },
+        filters: [{ field: "driver_code", op: "eq", value: "LAW" }],
+        comparisonFilters: [{ field: "driver_code", op: "eq", value: "TSU" }],
+        groupBy: ["compound"],
       },
     },
     {
-      name: "All 10 EU markets checkout conversion breakdown",
+      name: "2025 Championship points breakdown by driver",
       ast: {
-        metric: "checkout_conversion",
-        method: "ratio_of_sums",
-        window: DATASET_WINDOWS.current,
-        comparisonWindow: DATASET_WINDOWS.baseline,
+        metric: "points_total",
+        method: "sum",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
         filters: [],
-        groupBy: ["market"],
+        groupBy: ["driver_code"],
+        orderBy: "value_desc",
       },
     },
     {
-      name: "DE anti-pattern avg_of_ratios (daily CTE)",
+      name: "2025 Bortoleto anti-pattern avg_of_race_means CTE",
       ast: {
-        metric: "checkout_conversion",
-        method: "avg_of_ratios",
-        window: DATASET_WINDOWS.current,
-        filters: [{ field: "market", op: "eq", value: "DE" }],
+        metric: "avg_lap_time",
+        method: "avg_of_race_means",
+        window: { kind: "rounds", season: 2025, fromRound: 1, toRound: 24 },
+        filters: [{ field: "driver_code", op: "eq", value: "BOR" }],
         groupBy: [],
       },
     },
   ];
 
   const iterations = 15;
-  console.log(`\nSocarrat & Co. DuckDB-WASM Benchmark (seed=${seed})`);
+  console.log("\nF1 2023–2025 Telemetry DuckDB-WASM Benchmark");
   console.log(
-    `Dataset rows: ${totalRows.toLocaleString("en-US")} | Cold load: ${loadDurationMs} ms\n`,
+    `Clean laps: ${cleanLaps.toLocaleString("en-US")} | Results: ${resultsRows.toLocaleString("en-US")} | Cold load: ${loadDurationMs} ms\n`,
   );
 
   for (const { name, ast } of queries) {
-    // Warmup
     session.queryAst(ast);
 
     const timings: number[] = [];

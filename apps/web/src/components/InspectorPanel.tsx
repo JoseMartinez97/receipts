@@ -76,7 +76,8 @@ export function InspectorPanel({
         )}
       </div>
 
-      <div className="inspector-body" role="tabpanel">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable tabpanel needs keyboard focus access (WCAG 2.1.1) */}
+      <div className="inspector-body" role="tabpanel" tabIndex={0}>
         {tab === "sql" && (
           <>
             <div className="inspector-meta tabular">

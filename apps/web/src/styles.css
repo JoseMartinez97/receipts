@@ -708,7 +708,7 @@ select {
 
 .receipt-value--rejected {
   text-decoration: line-through;
-  opacity: 0.5;
+  text-decoration-thickness: 2px;
   color: var(--rc-status-rejected-ink);
 }
 

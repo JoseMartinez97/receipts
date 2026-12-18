@@ -9,7 +9,7 @@ import {
 
 /**
  * Emits deterministic CSS custom properties for a given surface mode
- * (`receipt` for thermal paper craft, `compact` for dense enterprise tables).
+ * (`receipt` for F1 Pit-Wall editorial console, `compact` for dense timing tables).
  */
 export function buildCssVariables(mode: SurfaceMode): Record<string, string> {
   const palette = mode === "receipt" ? colorTokens.paper : colorTokens.compact;
@@ -24,6 +24,23 @@ export function buildCssVariables(mode: SurfaceMode): Record<string, string> {
     "--rc-ink-secondary": palette.inkSecondary,
     "--rc-ink-muted": palette.inkMuted,
 
+    "--rc-sheet-surface": colorTokens.receiptSheet.surface,
+    "--rc-sheet-elevated": colorTokens.receiptSheet.elevated,
+    "--rc-sheet-border": colorTokens.receiptSheet.border,
+    "--rc-sheet-perforation": colorTokens.receiptSheet.perforation,
+    "--rc-sheet-ink-primary": colorTokens.receiptSheet.inkPrimary,
+    "--rc-sheet-ink-secondary": colorTokens.receiptSheet.inkSecondary,
+    "--rc-sheet-ink-muted": colorTokens.receiptSheet.inkMuted,
+
+    "--rc-f1-red": colorTokens.broadcast.red,
+    "--rc-f1-red-btn": colorTokens.broadcast.redButton,
+    "--rc-f1-red-hover": colorTokens.broadcast.redHover,
+    "--rc-f1-red-ink": colorTokens.broadcast.redInkDark,
+    "--rc-f1-purple": colorTokens.broadcast.purple,
+    "--rc-f1-purple-paper": colorTokens.broadcast.purplePaper,
+    "--rc-f1-green": colorTokens.broadcast.greenDark,
+    "--rc-f1-amber": colorTokens.broadcast.amberDark,
+
     "--rc-status-verified-ink": colorTokens.status.verifiedInk,
     "--rc-status-verified-bg": colorTokens.status.verifiedSurface,
     "--rc-status-verified-border": colorTokens.status.verifiedBorder,
@@ -33,6 +50,16 @@ export function buildCssVariables(mode: SurfaceMode): Record<string, string> {
     "--rc-status-warning-ink": colorTokens.status.warningInk,
     "--rc-status-warning-bg": colorTokens.status.warningSurface,
     "--rc-status-warning-border": colorTokens.status.warningBorder,
+
+    "--rc-dark-verified-ink": colorTokens.statusDark.verifiedInk,
+    "--rc-dark-verified-bg": colorTokens.statusDark.verifiedSurface,
+    "--rc-dark-verified-border": colorTokens.statusDark.verifiedBorder,
+    "--rc-dark-rejected-ink": colorTokens.statusDark.rejectedInk,
+    "--rc-dark-rejected-bg": colorTokens.statusDark.rejectedSurface,
+    "--rc-dark-rejected-border": colorTokens.statusDark.rejectedBorder,
+    "--rc-dark-warning-ink": colorTokens.statusDark.warningInk,
+    "--rc-dark-warning-bg": colorTokens.statusDark.warningSurface,
+    "--rc-dark-warning-border": colorTokens.statusDark.warningBorder,
 
     "--rc-font-sans": typographyTokens.fontFamily.sans,
     "--rc-font-mono": typographyTokens.fontFamily.mono,
@@ -54,6 +81,7 @@ export function buildCssVariables(mode: SurfaceMode): Record<string, string> {
     "--rc-motion-tear-pin": motionTokens.duration.tearPin,
     "--rc-ease-standard": motionTokens.easing.standard,
     "--rc-ease-stamp": motionTokens.easing.stampImpact,
+    "--rc-ease-paper": motionTokens.easing.paperSlide,
   };
 }
 

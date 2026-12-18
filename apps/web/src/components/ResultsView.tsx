@@ -29,12 +29,21 @@ interface ResultsViewProps {
   readonly receiptActionSlot?: React.ReactNode;
 }
 
-function formatDimensionCell(dimension: GroupByDimension, raw: string): string {
+function renderDimensionCell(dimension: GroupByDimension, raw: string): React.ReactNode {
   if (dimension === "driver_code") {
     const full = F1_DRIVER_NAMES[raw];
     return full ? `${raw} · ${full}` : raw;
   }
   if (dimension === "round_number") return `Round ${raw}`;
+  if (dimension === "compound") {
+    const slug = raw.toLowerCase();
+    return (
+      <span className="compound-badge">
+        <span className={`compound-ring compound-ring--${slug}`} aria-hidden="true" />
+        <span>{raw}</span>
+      </span>
+    );
+  }
   return raw;
 }
 
@@ -144,7 +153,7 @@ export function ResultsView({
 
                 return (
                   <tr key={dimVal}>
-                    <td>{formatDimensionCell(groupDim, dimVal)}</td>
+                    <td>{renderDimensionCell(groupDim, dimVal)}</td>
                     {isComparison && (
                       <td className="num">
                         {formatMetricValue(toFiniteNumber(row["baseline_value"]), ast.metric)}

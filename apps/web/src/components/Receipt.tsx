@@ -216,6 +216,21 @@ export function Receipt({
 
       <div className="receipt-divider" aria-hidden="true" />
 
+      <div key={`${claim.id}-${verification.status}`} className="sector-strip" aria-hidden="true">
+        <span className={`sector-cell sector-cell--${l1.tone}`}>
+          <span>S1 · L1</span>
+          <span>{l1.symbol}</span>
+        </span>
+        <span className={`sector-cell sector-cell--${l2.tone}`}>
+          <span>S2 · L2</span>
+          <span>{l2.symbol}</span>
+        </span>
+        <span className={`sector-cell sector-cell--${l3.tone}`}>
+          <span>S3 · L3</span>
+          <span>{l3.symbol}</span>
+        </span>
+      </div>
+
       <ul className="receipt-layers" aria-label="Verification layers">
         {layers.map(({ label, state }) => (
           <li key={label} className={`receipt-layer receipt-layer--${state.tone}`}>

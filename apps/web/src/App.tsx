@@ -506,7 +506,10 @@ export function App() {
       </a>
       <header className="topbar">
         <div className="brand">
-          <span className="brand-name">receipts</span>
+          <span className="brand-mark">
+            <span className="brand-slash" aria-hidden="true" />
+            <span className="brand-name">receipts</span>
+          </span>
           <span className="brand-shop">F1 Telemetry Audit · OpenF1 2023–25</span>
         </div>
 

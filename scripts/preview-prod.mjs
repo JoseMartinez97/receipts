@@ -17,6 +17,8 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".gz": "application/gzip",
 };
 
 const headerRules = (vercelConfig.headers ?? []).map((rule) => ({

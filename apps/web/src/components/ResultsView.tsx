@@ -3,6 +3,7 @@ import {
   type GroupByDimension,
   type QueryAST,
   type QueryExecutionResult,
+  type SimpsonFinding,
   type StructuredClaim,
   type VerificationIssue,
   type VerificationResult,
@@ -16,12 +17,14 @@ import {
   toFiniteNumber,
 } from "../format.js";
 import { Receipt } from "./Receipt.js";
+import { TelemetryVisualizer } from "./TelemetryVisualizer.js";
 
 interface ResultsViewProps {
   readonly ast: QueryAST;
   readonly result: QueryExecutionResult | null;
   readonly claim: StructuredClaim | null;
   readonly verification: VerificationResult | null;
+  readonly simpsonFindings?: readonly SimpsonFinding[];
   readonly issues: readonly VerificationIssue[];
   readonly loading: boolean;
   readonly error: string | null;
@@ -52,6 +55,7 @@ export function ResultsView({
   result,
   claim,
   verification,
+  simpsonFindings = [],
   issues,
   loading,
   error,
@@ -98,6 +102,14 @@ export function ResultsView({
           durationMs={result.durationMs}
           onBreakDownBy={onBreakDownBy}
           actionSlot={receiptActionSlot}
+        />
+        <TelemetryVisualizer
+          ast={ast}
+          result={result}
+          claim={claim}
+          verification={verification}
+          simpsonFindings={simpsonFindings}
+          onBreakDownBy={onBreakDownBy}
         />
       </section>
     );

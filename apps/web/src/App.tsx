@@ -9,6 +9,7 @@ import {
   type DailyChallengeSet,
   DEFAULT_DEMO_QUESTION,
   deserializeQueryStateFromParams,
+  findSimpsonParadoxes,
   type GroupByDimension,
   type InitResponsePayload,
   type LiarTrapFixture,
@@ -17,6 +18,7 @@ import {
   type QueryAST,
   type QueryExecutionResult,
   type RoundEvaluation,
+  type SimpsonFinding,
   type SqlRow,
   type StructuredClaim,
   serializeQueryStateToParams,
@@ -101,6 +103,7 @@ export function App() {
   const [issues, setIssues] = useState<VerificationIssue[]>([]);
   const [activeClaim, setActiveClaim] = useState<StructuredClaim | null>(null);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
+  const [simpsonFindings, setSimpsonFindings] = useState<readonly SimpsonFinding[]>([]);
   const [pinnedReceipts, setPinnedReceipts] = useState<PinnedReceiptItem[]>(() =>
     loadPinnedReceipts(),
   );
@@ -110,6 +113,7 @@ export function App() {
   const [liarIndex, setLiarIndex] = useState<number>(0);
   const [liarVerification, setLiarVerification] = useState<VerificationResult | null>(null);
   const [liarResult, setLiarResult] = useState<QueryExecutionResult | null>(null);
+  const [liarSimpson, setLiarSimpson] = useState<readonly SimpsonFinding[]>([]);
   const [liarRevealed, setLiarRevealed] = useState<boolean>(false);
 
   // Daily Challenge state
@@ -121,6 +125,7 @@ export function App() {
     {},
   );
   const [dailyResults, setDailyResults] = useState<Record<string, QueryExecutionResult>>({});
+  const [dailySimpsons, setDailySimpsons] = useState<Record<string, readonly SimpsonFinding[]>>({});
   const [dailyProgress, setDailyProgress] = useState<DailyProgressState>(() =>
     loadDailyProgress(getTodayUtcDateKey()),
   );
@@ -171,10 +176,15 @@ export function App() {
       verifyClaim(activeLiarTrap.claim, session),
       session.queryAst(activeLiarTrap.claim.ast),
       session.querySql(compileSourceRowsSql(activeLiarTrap.claim.ast, 25)),
-    ]).then(([verif, trapResult, sample]) => {
+    ]).then(async ([verif, trapResult, sample]) => {
+      const hasSimpson = verif.issues.some((i) => i.code === "SIMPSON_PARADOX");
+      const findings = hasSimpson
+        ? await findSimpsonParadoxes(activeLiarTrap.claim.ast, session, trapResult)
+        : [];
       if (cancelled) return;
       setLiarVerification(verif);
       setLiarResult(trapResult);
+      setLiarSimpson(findings);
       setSourceRows(sample.rows);
       setSourceRowsDurationMs(sample.durationMs);
     });
@@ -196,18 +206,23 @@ export function App() {
             verifyClaim(r.claim, session),
             session.queryAst(r.claim.ast),
           ]);
-          return [r.roundId, verif, res] as const;
+          const hasSimpson = verif.issues.some((i) => i.code === "SIMPSON_PARADOX");
+          const findings = hasSimpson ? await findSimpsonParadoxes(r.claim.ast, session, res) : [];
+          return [r.roundId, verif, res, findings] as const;
         }),
       );
       if (cancelled) return;
       const verMap: Record<string, VerificationResult> = {};
       const resMap: Record<string, QueryExecutionResult> = {};
-      for (const [id, v, r] of verifiedPairs) {
+      const simMap: Record<string, readonly SimpsonFinding[]> = {};
+      for (const [id, v, r, f] of verifiedPairs) {
         verMap[id] = v;
         resMap[id] = r;
+        simMap[id] = f;
       }
       setDailyVerifications(verMap);
       setDailyResults(resMap);
+      setDailySimpsons(simMap);
     });
     return () => {
       cancelled = true;
@@ -350,12 +365,16 @@ export function App() {
         let nextClaim: StructuredClaim | null = null;
         let nextVerification: VerificationResult | null = null;
         let nextIssues: VerificationIssue[] = [];
+        let nextSimpsons: readonly SimpsonFinding[] = [];
 
         if (ast.groupBy.length === 0) {
           nextClaim = buildClaimFromResult(ast, mainRes);
           if (nextClaim) {
             nextVerification = await verifyClaim(nextClaim, session);
             nextIssues = [...nextVerification.issues];
+            if (nextIssues.some((i) => i.code === "SIMPSON_PARADOX")) {
+              nextSimpsons = await findSimpsonParadoxes(ast, session, mainRes);
+            }
           } else {
             nextIssues = lintAstMethodology(ast);
           }
@@ -369,6 +388,7 @@ export function App() {
         setSourceRowsDurationMs(sampleRes.durationMs);
         setActiveClaim(nextClaim);
         setVerification(nextVerification);
+        setSimpsonFindings(nextSimpsons);
         setIssues(nextIssues);
       } catch (err: unknown) {
         if (cancelled) return;
@@ -408,6 +428,20 @@ export function App() {
     setNlNotice(null);
     setNlWarning(parsed.warning ?? null);
     setAst(parsed.ast);
+  }
+
+  function switchMode(nextMode: AppMode) {
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => unknown;
+    };
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof doc.startViewTransition === "function" && !reduceMotion) {
+      doc.startViewTransition(() => {
+        setMode(nextMode);
+      });
+      return;
+    }
+    setMode(nextMode);
   }
 
   function handleBreakDownBy(dimension: GroupByDimension) {
@@ -526,7 +560,7 @@ export function App() {
               type="button"
               aria-pressed={mode === "explorer"}
               data-testid="mode-explorer-btn"
-              onClick={() => setMode("explorer")}
+              onClick={() => switchMode("explorer")}
             >
               Explorer
             </button>
@@ -534,7 +568,7 @@ export function App() {
               type="button"
               aria-pressed={mode === "daily"}
               data-testid="mode-daily-btn"
-              onClick={() => setMode("daily")}
+              onClick={() => switchMode("daily")}
             >
               Daily Audit ({dailyDoneCount}/5)
             </button>
@@ -543,7 +577,7 @@ export function App() {
               aria-pressed={mode === "liar"}
               data-testid="liar-mode-toggle"
               onClick={() => {
-                setMode(mode === "liar" ? "explorer" : "liar");
+                switchMode(mode === "liar" ? "explorer" : "liar");
                 setLiarRevealed(false);
               }}
             >
@@ -596,6 +630,8 @@ export function App() {
                 progress={activeDailyProgress}
                 activeIndex={dailyRoundIdx}
                 verifications={dailyVerifications}
+                results={dailyResults}
+                simpsonByRound={dailySimpsons}
                 onSelectRound={setDailyRoundIdx}
                 onGuess={handleDailyGuess}
                 onPinRound={(round, ver) => {
@@ -616,6 +652,8 @@ export function App() {
               <LiarModePanel
                 trap={activeLiarTrap}
                 verification={liarVerification}
+                result={liarResult}
+                simpsonFindings={liarSimpson}
                 revealed={liarRevealed}
                 onReveal={() => setLiarRevealed(true)}
                 onNext={() => {
@@ -627,7 +665,7 @@ export function App() {
             </div>
           ) : (
             <>
-              <section className="card" aria-label="Natural language query">
+              <section className="card card--command" aria-label="Natural language query">
                 <p className="card-label">Ask F1 Telemetry (Deterministic NL → AST · press /)</p>
                 <form className="nl-form" onSubmit={handleAskSubmit}>
                   <input
@@ -683,16 +721,6 @@ export function App() {
                 )}
               </section>
 
-              <QuerySentence
-                ast={ast}
-                onChange={(next) => {
-                  setNlNotice(null);
-                  setNlWarning(null);
-                  setQuestion("");
-                  setAst(next);
-                }}
-              />
-
               {!nlNotice && (
                 <div id="results" tabIndex={-1}>
                   <ResultsView
@@ -700,6 +728,7 @@ export function App() {
                     result={result}
                     claim={activeClaim}
                     verification={verification}
+                    simpsonFindings={simpsonFindings}
                     issues={issues}
                     loading={queryLoading}
                     error={engineError}
@@ -718,6 +747,16 @@ export function App() {
                   />
                 </div>
               )}
+
+              <QuerySentence
+                ast={ast}
+                onChange={(next) => {
+                  setNlNotice(null);
+                  setNlWarning(null);
+                  setQuestion("");
+                  setAst(next);
+                }}
+              />
             </>
           )}
 

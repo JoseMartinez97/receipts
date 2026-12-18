@@ -1,9 +1,17 @@
-import type { LiarTrapFixture, VerificationResult } from "@receipts/engine";
+import type {
+  LiarTrapFixture,
+  QueryExecutionResult,
+  SimpsonFinding,
+  VerificationResult,
+} from "@receipts/engine";
 import { Receipt } from "./Receipt.js";
+import { TelemetryVisualizer } from "./TelemetryVisualizer.js";
 
 interface LiarModePanelProps {
   readonly trap: LiarTrapFixture | null;
   readonly verification: VerificationResult | null;
+  readonly result?: QueryExecutionResult | null;
+  readonly simpsonFindings?: readonly SimpsonFinding[];
   readonly revealed: boolean;
   readonly onReveal: () => void;
   readonly onNext: () => void;
@@ -13,6 +21,8 @@ interface LiarModePanelProps {
 export function LiarModePanel({
   trap,
   verification,
+  result = null,
+  simpsonFindings = [],
   revealed,
   onReveal,
   onNext,
@@ -80,6 +90,13 @@ export function LiarModePanel({
               </button>
             ) : undefined
           }
+        />
+        <TelemetryVisualizer
+          ast={trap.claim.ast}
+          result={result}
+          claim={trap.claim}
+          verification={verification}
+          simpsonFindings={simpsonFindings}
         />
       </div>
     </section>

@@ -10,6 +10,89 @@ interface InspectorPanelProps {
   readonly sourceRowsDurationMs: number | null;
 }
 
+const SQL_TOKEN_RE =
+  /('(?:''|[^'])*'|\b(?:WITH|SELECT|FROM|WHERE|AND|OR|AS|GROUP|BY|ORDER|ASC|DESC|LIMIT|CROSS|JOIN|LEFT|INNER|ON|IN|BETWEEN|CASE|WHEN|THEN|ELSE|END|AVG|SUM|COUNT|MIN|MAX|NULLIF|COALESCE|CAST|DOUBLE|INTEGER|ROUND|DISTINCT|IS|NOT|NULL)\b|\b\d+(?:\.\d+)?\b|--[^\n]*)/gi;
+
+const SQL_KEYWORD_SET = new Set([
+  "WITH",
+  "SELECT",
+  "FROM",
+  "WHERE",
+  "AND",
+  "OR",
+  "AS",
+  "GROUP",
+  "BY",
+  "ORDER",
+  "ASC",
+  "DESC",
+  "LIMIT",
+  "CROSS",
+  "JOIN",
+  "LEFT",
+  "INNER",
+  "ON",
+  "IN",
+  "BETWEEN",
+  "CASE",
+  "WHEN",
+  "THEN",
+  "ELSE",
+  "END",
+  "DISTINCT",
+  "IS",
+  "NOT",
+  "NULL",
+]);
+
+const SQL_FUNC_SET = new Set([
+  "AVG",
+  "SUM",
+  "COUNT",
+  "MIN",
+  "MAX",
+  "NULLIF",
+  "COALESCE",
+  "CAST",
+  "ROUND",
+  "DOUBLE",
+  "INTEGER",
+]);
+
+function highlightSqlLine(line: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  for (const match of line.matchAll(SQL_TOKEN_RE)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      parts.push(line.slice(lastIndex, idx));
+    }
+    const token = match[0];
+    let cls = "sql-tok";
+    if (token.startsWith("--")) {
+      cls = "sql-tok--comment";
+    } else if (token.startsWith("'")) {
+      cls = "sql-tok--str";
+    } else if (/^\d/.test(token)) {
+      cls = "sql-tok--num";
+    } else if (SQL_FUNC_SET.has(token.toUpperCase())) {
+      cls = "sql-tok--fn";
+    } else if (SQL_KEYWORD_SET.has(token.toUpperCase())) {
+      cls = "sql-tok--kw";
+    }
+    parts.push(
+      <span key={`${idx}-${token}`} className={cls}>
+        {token}
+      </span>,
+    );
+    lastIndex = idx + token.length;
+  }
+  if (lastIndex < line.length) {
+    parts.push(line.slice(lastIndex));
+  }
+  return parts.length > 0 ? parts : "\u00A0";
+}
+
 export function InspectorPanel({
   ast,
   result,
@@ -20,7 +103,10 @@ export function InspectorPanel({
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const sql = result?.sql ?? "-- Waiting for DuckDB-WASM…";
+  const sqlLines = sql.split("\n");
   const rowCols = sourceRows[0] ? Object.keys(sourceRows[0]) : [];
+  const latencyMs = result?.durationMs ?? null;
+  const latencyPct = latencyMs !== null ? Math.min(100, Math.max(8, (latencyMs / 80) * 100)) : 0;
 
   async function handleCopySql() {
     if (!result) return;
@@ -83,10 +169,22 @@ export function InspectorPanel({
           <>
             <div className="inspector-meta tabular">
               <span>DuckDB SQL (compiled from QueryAST)</span>
-              <span>{result ? `${result.durationMs.toFixed(1)} ms` : "—"}</span>
+              <span>{latencyMs !== null ? `${latencyMs.toFixed(1)} ms` : "—"}</span>
             </div>
-            <pre className="code-block" data-testid="inspector-sql">
-              {sql}
+            <div className="latency-meter" aria-hidden="true">
+              <div className="latency-meter-fill" style={{ width: `${latencyPct}%` }} />
+            </div>
+            <pre className="code-block code-block--sql" data-testid="inspector-sql">
+              {sqlLines.map((line, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: SQL line order is deterministic from compiled query
+                <span key={i} className="sql-line">
+                  <span className="sql-ln tabular" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="sql-code">{highlightSqlLine(line)}</span>
+                  {i < sqlLines.length - 1 ? "\n" : ""}
+                </span>
+              ))}
             </pre>
           </>
         )}

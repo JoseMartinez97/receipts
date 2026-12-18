@@ -4,18 +4,23 @@ import {
   type DailyChallengeSet,
   evaluateAuditGuess,
   formatDailyShareSummary,
+  type QueryExecutionResult,
   type RoundEvaluation,
+  type SimpsonFinding,
   type VerificationResult,
 } from "@receipts/engine";
 import { useState } from "react";
 import type { DailyProgressState } from "../daily-store.js";
 import { Receipt } from "./Receipt.js";
+import { TelemetryVisualizer } from "./TelemetryVisualizer.js";
 
 interface DailyAuditPanelProps {
   readonly challenge: DailyChallengeSet | null;
   readonly progress: DailyProgressState;
   readonly activeIndex: number;
   readonly verifications: Record<string, VerificationResult>;
+  readonly results?: Record<string, QueryExecutionResult>;
+  readonly simpsonByRound?: Record<string, readonly SimpsonFinding[]>;
   readonly onSelectRound: (index: number) => void;
   readonly onGuess: (
     round: DailyChallengeRound,
@@ -51,6 +56,8 @@ export function DailyAuditPanel({
   progress,
   activeIndex,
   verifications,
+  results = {},
+  simpsonByRound = {},
   onSelectRound,
   onGuess,
   onPinRound,
@@ -116,30 +123,47 @@ export function DailyAuditPanel({
             </p>
           </div>
 
-          <div className="daily-pills" role="tablist" aria-label="Audit rounds">
-            {rounds.map((r, idx) => {
-              const ev = progress.evaluations[r.roundId];
-              const stateClass = !ev
-                ? ""
-                : ev.correct
-                  ? "daily-pill--ok"
-                  : ev.scoreAwarded > 0
-                    ? "daily-pill--partial"
-                    : "daily-pill--miss";
-              return (
-                <button
-                  key={r.roundId}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === activeIndex}
-                  className={`daily-pill ${idx === activeIndex ? "daily-pill--active" : ""} ${stateClass}`}
-                  onClick={() => onSelectRound(idx)}
-                  aria-label={`Round ${idx + 1}${ev ? (ev.correct ? " correct" : " missed") : ""}`}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
+          <div className="daily-gantry">
+            <div className="gantry-lights" aria-hidden="true">
+              {rounds.map((r, idx) => {
+                const ev = progress.evaluations[r.roundId];
+                const lightCls = !ev
+                  ? idx === activeIndex
+                    ? "gantry-light--armed"
+                    : ""
+                  : ev.correct
+                    ? "gantry-light--ok"
+                    : ev.scoreAwarded > 0
+                      ? "gantry-light--partial"
+                      : "gantry-light--miss";
+                return <span key={r.roundId} className={`gantry-light ${lightCls}`} />;
+              })}
+            </div>
+            <div className="daily-pills" role="tablist" aria-label="Audit rounds">
+              {rounds.map((r, idx) => {
+                const ev = progress.evaluations[r.roundId];
+                const stateClass = !ev
+                  ? ""
+                  : ev.correct
+                    ? "daily-pill--ok"
+                    : ev.scoreAwarded > 0
+                      ? "daily-pill--partial"
+                      : "daily-pill--miss";
+                return (
+                  <button
+                    key={r.roundId}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeIndex}
+                    className={`daily-pill ${idx === activeIndex ? "daily-pill--active" : ""} ${stateClass}`}
+                    onClick={() => onSelectRound(idx)}
+                    aria-label={`Round ${idx + 1}${ev ? (ev.correct ? " correct" : " missed") : ""}`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -219,6 +243,13 @@ export function DailyAuditPanel({
                 Tear &amp; pin <kbd className="kbd">P</kbd>
               </button>
             }
+          />
+          <TelemetryVisualizer
+            ast={currentRound.claim.ast}
+            result={results[currentRound.roundId] ?? null}
+            claim={currentRound.claim}
+            verification={activeVerification}
+            simpsonFindings={simpsonByRound[currentRound.roundId] ?? []}
           />
         </div>
       )}

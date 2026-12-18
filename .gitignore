@@ -11,3 +11,7 @@ test-results/
 playwright-report/
 .lighthouseci/
 scripts/f1/.cache/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/questions/
+.impeccable/config.local.json

@@ -30,43 +30,44 @@ async function main() {
     });
     const page = await context.newPage();
 
-    // 1. Open default Germany checkout conversion question & wait for receipt (~4s)
+    // 1. Land on Daily 5-Round Game ("Spot the F1 Stat Lie")
     await page.goto("http://127.0.0.1:4177/");
     await page.waitForFunction(() =>
-      document.querySelector("[data-testid=engine-status]")?.textContent?.includes("25,525 rows"),
-    );
-    await page.waitForFunction(() =>
       document
-        .querySelector("[data-testid=receipt-stamp]")
-        ?.textContent?.includes("VERIFIED WITH CAVEATS"),
+        .querySelector("[data-testid=engine-status]")
+        ?.textContent?.includes("66,484 clean laps"),
     );
-    await page.waitForTimeout(3200);
+    await page.getByTestId("daily-panel").waitFor({ state: "visible" });
+    await page.waitForTimeout(2200);
 
-    // 2. Tear & pin the receipt (~3.5s)
-    await page.getByTestId("tear-pin-btn").click();
-    await page.waitForTimeout(3200);
+    // 2. Answer Round 1 -> reveals F1 Telemetry Verdict Monitor + Visualizer
+    await page.getByTestId("verdict-verified").click();
+    await page.getByTestId("receipt-card").waitFor({ state: "visible" });
+    await page.waitForTimeout(1600);
+    await page.screenshot({
+      path: path.join(mediaDir, "daily-game.png"),
+      fullPage: true,
+    });
+    await page.waitForTimeout(1800);
 
-    // 3. Activate Liar Mode -> Trap 1 (~~29.1%~~ Correct: 28.6%) + Reveal trick (~7s)
-    await page.getByTestId("liar-mode-toggle").click();
+    // 3. Switch to Explore Data (LAW vs TSU 2023 Dutch GP Simpson's Paradox) + open SQL Inspector
+    await page.getByTestId("mode-explorer-btn").click();
     await page.waitForFunction(() =>
-      document
-        .querySelector("[data-testid=receipt-corrected-value]")
-        ?.textContent?.includes("28.6%"),
+      document.querySelector("[data-testid=primary-kpi]")?.textContent?.includes("80.266s"),
     );
-    await page.waitForTimeout(2600);
-    await page.getByTestId("reveal-trick-btn").click();
-    await page.getByTestId("liar-explanation").waitFor({ state: "visible" });
-    await page.waitForTimeout(3500);
-
-    // 4. Next lie -> Trap 2 (Simpson REJECTED for false causal prose) + Reveal trick (~7.5s)
-    await page.getByTestId("next-lie-btn").click();
-    await page.waitForFunction(() =>
-      document.body.textContent?.includes("CONTRADICTED_CAUSAL_PROSE"),
-    );
+    await page.getByTestId("toggle-inspector-btn").click();
+    await page.getByTestId("inspector-sql").waitFor({ state: "visible" });
+    await page.waitForTimeout(1600);
+    await page.screenshot({
+      path: path.join(mediaDir, "simpson-explorer.png"),
+      fullPage: false,
+    });
     await page.waitForTimeout(2800);
-    await page.getByTestId("reveal-trick-btn").click();
-    await page.getByTestId("liar-explanation").waitFor({ state: "visible" });
-    await page.waitForTimeout(4200);
+
+    // 4. Click "Break down by compound" -> shows tyre compound rings proving LAW beat TSU on both
+    await page.getByRole("button", { name: /Break down by compound/ }).click();
+    await page.getByRole("cell", { name: "INTERMEDIATE" }).waitFor({ state: "visible" });
+    await page.waitForTimeout(3200);
 
     const video = page.video();
     await context.close();

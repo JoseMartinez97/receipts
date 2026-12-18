@@ -1,18 +1,18 @@
 # GitHub Repository Metadata (Draft — Not Applied)
 
-## Description (114 characters, limit 120)
+## Description (118 characters, limit 120)
 
 ```text
-Verifiable AI analytics in the browser: every claim prints a receipt audited by typed ASTs, DuckDB-WASM, and Zod.
+Spot the F1 stat lie: daily 5-round game & telemetry explorer auditing 66k real laps locally in DuckDB-WASM + React.
 ```
 
 ## Topics (8)
 
-- `typescript`
+- `formula-1`
 - `duckdb-wasm`
+- `typescript`
 - `react`
-- `analytics`
-- `ai-verification`
+- `data-visualization`
 - `design-engineering`
-- `zod`
+- `ai-verification`
 - `accessibility`

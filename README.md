@@ -1,6 +1,6 @@
 # receipts
 
-[![CI](https://github.com/kaizen-josemaria/receipts/actions/workflows/ci.yml/badge.svg)](https://github.com/kaizen-josemaria/receipts/actions/workflows/ci.yml)
+[![CI](https://github.com/JoseMartinez97/receipts/actions/workflows/ci.yml/badge.svg)](https://github.com/JoseMartinez97/receipts/actions/workflows/ci.yml)
 [![License: MIT](./LICENSE)](./LICENSE)
 
 **Spot the F1 stat lie — every analytical claim audited live on 66,484 real Formula 1 laps in your browser.**

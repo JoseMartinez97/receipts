@@ -3,7 +3,6 @@ import {
   type BrowserDuckDbSession,
   buildClaimFromResult,
   buildDailyChallenge,
-  buildLiarTraps,
   compileSourceRowsSql,
   type DailyChallengeRound,
   type DailyChallengeSet,
@@ -12,7 +11,6 @@ import {
   findSimpsonParadoxes,
   type GroupByDimension,
   type InitResponsePayload,
-  type LiarTrapFixture,
   lintAstMethodology,
   parseNaturalLanguageToAst,
   type QueryAST,
@@ -30,7 +28,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DailyAuditPanel } from "./components/DailyAuditPanel.js";
 import { InspectorPanel } from "./components/InspectorPanel.js";
-import { LiarModePanel } from "./components/LiarModePanel.js";
 import { PinnedBoard } from "./components/PinnedBoard.js";
 import { QuerySentence } from "./components/QuerySentence.js";
 import { ResultsView } from "./components/ResultsView.js";
@@ -50,7 +47,7 @@ import {
   savePinnedReceipts,
 } from "./pinned.js";
 
-type AppMode = "explorer" | "daily" | "liar";
+type AppMode = "daily" | "explorer";
 
 const PRESET_QUESTIONS = [
   DEFAULT_DEMO_QUESTION,
@@ -60,10 +57,17 @@ const PRESET_QUESTIONS = [
   "Pit stop duration by team in 2025",
 ] as const;
 
-function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: string } {
-  const fromUrl = deserializeQueryStateFromParams(new URLSearchParams(window.location.search));
+function getInitialState(): {
+  mode: AppMode;
+  ast: QueryAST;
+  surface: UrlSurfaceMode;
+  question: string;
+} {
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = deserializeQueryStateFromParams(params);
   if (fromUrl) {
     return {
+      mode: "explorer",
       ast: fromUrl.ast,
       surface: fromUrl.surface,
       question: fromUrl.question ?? DEFAULT_DEMO_QUESTION,
@@ -74,6 +78,7 @@ function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: 
     throw new Error("Default F1 demo question failed to parse");
   }
   return {
+    mode: "daily",
     ast: parsed.ast,
     surface: "receipt",
     question: DEFAULT_DEMO_QUESTION,
@@ -82,15 +87,14 @@ function getInitialState(): { ast: QueryAST; surface: UrlSurfaceMode; question: 
 
 export function App() {
   const initial = useRef(getInitialState());
-  const [mode, setMode] = useState<AppMode>("explorer");
+  const [mode, setMode] = useState<AppMode>(initial.current.mode);
   const [ast, setAst] = useState<QueryAST>(initial.current.ast);
   const [surface, setSurface] = useState<UrlSurfaceMode>(initial.current.surface);
   const [question, setQuestion] = useState<string>(initial.current.question);
   const [nlNotice, setNlNotice] = useState<string | null>(null);
   const [nlWarning, setNlWarning] = useState<string | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(
-    () => typeof window === "undefined" || window.innerWidth > 640,
-  );
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [copyLinkStatus, setCopyLinkStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const [session, setSession] = useState<BrowserDuckDbSession | null>(null);
@@ -107,14 +111,6 @@ export function App() {
   const [pinnedReceipts, setPinnedReceipts] = useState<PinnedReceiptItem[]>(() =>
     loadPinnedReceipts(),
   );
-
-  // Liar Mode state
-  const [liarTraps, setLiarTraps] = useState<LiarTrapFixture[]>([]);
-  const [liarIndex, setLiarIndex] = useState<number>(0);
-  const [liarVerification, setLiarVerification] = useState<VerificationResult | null>(null);
-  const [liarResult, setLiarResult] = useState<QueryExecutionResult | null>(null);
-  const [liarSimpson, setLiarSimpson] = useState<readonly SimpsonFinding[]>([]);
-  const [liarRevealed, setLiarRevealed] = useState<boolean>(false);
 
   // Daily Challenge state
   const [todayKey] = useState<string>(() => getTodayUtcDateKey());
@@ -139,10 +135,11 @@ export function App() {
   }, [surface]);
 
   useEffect(() => {
+    if (mode !== "explorer") return;
     const params = serializeQueryStateToParams(ast, { surface, question });
     const nextUrl = `${window.location.pathname}?${params.toString()}`;
     window.history.replaceState(null, "", nextUrl);
-  }, [ast, surface, question]);
+  }, [ast, surface, question, mode]);
 
   useEffect(() => {
     savePinnedReceipts(pinnedReceipts);
@@ -152,48 +149,10 @@ export function App() {
     saveDailyProgress(dailyProgress);
   }, [dailyProgress]);
 
-  const activeLiarTrap = liarTraps[liarIndex] ?? null;
   const activeDailyRound = dailyChallenge?.rounds[dailyRoundIdx] ?? null;
   const activeDailyProgress = dailyVariant === 0 ? dailyProgress : (bonusProgress ?? dailyProgress);
 
-  // Load Liar Mode showcase traps when entering Liar Mode
-  useEffect(() => {
-    if (mode !== "liar" || !session || liarTraps.length > 0) return;
-    let cancelled = false;
-    void buildLiarTraps(session).then((traps) => {
-      if (!cancelled) setLiarTraps(traps);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, session, liarTraps.length]);
-
-  // Verify active Liar Mode trap and sync Inspector
-  useEffect(() => {
-    if (mode !== "liar" || !session || !activeLiarTrap) return;
-    let cancelled = false;
-    void Promise.all([
-      verifyClaim(activeLiarTrap.claim, session),
-      session.queryAst(activeLiarTrap.claim.ast),
-      session.querySql(compileSourceRowsSql(activeLiarTrap.claim.ast, 25)),
-    ]).then(async ([verif, trapResult, sample]) => {
-      const hasSimpson = verif.issues.some((i) => i.code === "SIMPSON_PARADOX");
-      const findings = hasSimpson
-        ? await findSimpsonParadoxes(activeLiarTrap.claim.ast, session, trapResult)
-        : [];
-      if (cancelled) return;
-      setLiarVerification(verif);
-      setLiarResult(trapResult);
-      setLiarSimpson(findings);
-      setSourceRows(sample.rows);
-      setSourceRowsDurationMs(sample.durationMs);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, session, activeLiarTrap]);
-
-  // Load Daily Challenge slate when entering Daily mode
+  // Load Daily Challenge slate when in Daily mode
   useEffect(() => {
     if (mode !== "daily" || !session) return;
     let cancelled = false;
@@ -244,19 +203,6 @@ export function App() {
   }, [mode, session, activeDailyRound]);
 
   const handlePinCurrentReceipt = useCallback(() => {
-    if (mode === "liar") {
-      if (!activeLiarTrap || !liarVerification) return;
-      const item: PinnedReceiptItem = {
-        pinId: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        pinnedAt: new Date().toISOString(),
-        claim: activeLiarTrap.claim,
-        verification: liarVerification,
-        cashierLabel: "F1 Analyst",
-      };
-      setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
-      return;
-    }
-
     if (mode === "daily") {
       if (!activeDailyRound) return;
       const ver = dailyVerifications[activeDailyRound.roundId];
@@ -290,8 +236,6 @@ export function App() {
     setPinnedReceipts((prev) => addPinnedReceipt(prev, item));
   }, [
     mode,
-    activeLiarTrap,
-    liarVerification,
     activeDailyRound,
     dailyVerifications,
     activeDailyProgress.guesses,
@@ -317,7 +261,7 @@ export function App() {
 
       if (isEditing || e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.key === "/") {
+      if (e.key === "/" && mode === "explorer") {
         e.preventDefault();
         promptInputRef.current?.focus();
       } else if (e.key === "p" || e.key === "P") {
@@ -327,7 +271,7 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handlePinCurrentReceipt]);
+  }, [handlePinCurrentReceipt, mode]);
 
   // Boot local DuckDB-WASM once
   useEffect(() => {
@@ -515,19 +459,11 @@ export function App() {
     setTimeout(() => setCopyLinkStatus("idle"), 2000);
   }
 
-  const inspectorAst =
-    mode === "liar" && activeLiarTrap
-      ? activeLiarTrap.claim.ast
-      : mode === "daily" && activeDailyRound
-        ? activeDailyRound.claim.ast
-        : ast;
-
+  const inspectorAst = mode === "daily" && activeDailyRound ? activeDailyRound.claim.ast : ast;
   const inspectorResult =
-    mode === "liar"
-      ? liarResult
-      : mode === "daily" && activeDailyRound
-        ? (dailyResults[activeDailyRound.roundId] ?? null)
-        : result;
+    mode === "daily" && activeDailyRound
+      ? (dailyResults[activeDailyRound.roundId] ?? null)
+      : result;
 
   const dailyDoneCount = dailyChallenge
     ? dailyChallenge.rounds.filter((r) => Boolean(activeDailyProgress.guesses[r.roundId])).length
@@ -536,7 +472,7 @@ export function App() {
   return (
     <div className="app-shell">
       <a href="#results" className="skip-link">
-        Skip to results
+        Skip to main content
       </a>
       <header className="topbar">
         <div className="brand">
@@ -544,79 +480,44 @@ export function App() {
             <span className="brand-slash" aria-hidden="true" />
             <span className="brand-name">receipts</span>
           </span>
-          <span className="brand-shop">F1 Telemetry Audit · OpenF1 2023–25</span>
+          <span className="brand-shop">F1 Telemetry Audit</span>
         </div>
 
         <div className="topbar-controls">
           <span className="engine-pill tabular" data-testid="engine-status">
             <span className={`status-dot ${initInfo ? "" : "status-dot--loading"}`} />
             {initInfo
-              ? `${initInfo.cleanLaps.toLocaleString("en-US")} clean laps · local WASM · ${initInfo.loadDurationMs.toFixed(0)} ms`
+              ? `${initInfo.cleanLaps.toLocaleString("en-US")} clean laps · local WASM`
               : "Loading DuckDB-WASM…"}
           </span>
 
           <fieldset className="segmented" aria-label="Workspace mode">
             <button
               type="button"
-              aria-pressed={mode === "explorer"}
-              data-testid="mode-explorer-btn"
-              onClick={() => switchMode("explorer")}
-            >
-              Explorer
-            </button>
-            <button
-              type="button"
               aria-pressed={mode === "daily"}
               data-testid="mode-daily-btn"
               onClick={() => switchMode("daily")}
             >
-              Daily Audit ({dailyDoneCount}/5)
+              Play ({dailyDoneCount}/5)
             </button>
             <button
               type="button"
-              aria-pressed={mode === "liar"}
-              data-testid="liar-mode-toggle"
-              onClick={() => {
-                switchMode(mode === "liar" ? "explorer" : "liar");
-                setLiarRevealed(false);
-              }}
+              aria-pressed={mode === "explorer"}
+              data-testid="mode-explorer-btn"
+              onClick={() => switchMode("explorer")}
             >
-              Liar Mode
-            </button>
-          </fieldset>
-
-          <fieldset className="segmented" aria-label="Surface density">
-            <button
-              type="button"
-              aria-pressed={surface === "receipt"}
-              onClick={() => setSurface("receipt")}
-            >
-              Editorial
-            </button>
-            <button
-              type="button"
-              aria-pressed={surface === "compact"}
-              onClick={() => setSurface("compact")}
-            >
-              Compact
+              Explore Data
             </button>
           </fieldset>
 
           <button
             type="button"
             className="btn"
+            data-testid="toggle-inspector-btn"
             aria-pressed={inspectorOpen}
             onClick={() => setInspectorOpen((v) => !v)}
           >
-            {inspectorOpen ? "Hide Inspector" : "Show Inspector"}
-          </button>
-
-          <button type="button" className="btn" onClick={() => void handleCopyLink()}>
-            {copyLinkStatus === "copied"
-              ? "Link copied"
-              : copyLinkStatus === "failed"
-                ? "Clipboard unavailable"
-                : "Share URL"}
+            {inspectorOpen ? "Hide SQL" : "Inspect SQL"}
           </button>
         </div>
       </header>
@@ -632,6 +533,8 @@ export function App() {
                 verifications={dailyVerifications}
                 results={dailyResults}
                 simpsonByRound={dailySimpsons}
+                inspectorOpen={inspectorOpen}
+                onToggleInspector={() => setInspectorOpen((v) => !v)}
                 onSelectRound={setDailyRoundIdx}
                 onGuess={handleDailyGuess}
                 onPinRound={(round, ver) => {
@@ -647,27 +550,42 @@ export function App() {
                 onPlayBonus={handlePlayBonus}
               />
             </div>
-          ) : mode === "liar" ? (
-            <div id="results" tabIndex={-1}>
-              <LiarModePanel
-                trap={activeLiarTrap}
-                verification={liarVerification}
-                result={liarResult}
-                simpsonFindings={liarSimpson}
-                revealed={liarRevealed}
-                onReveal={() => setLiarRevealed(true)}
-                onNext={() => {
-                  setLiarRevealed(false);
-                  setLiarIndex((i) => (liarTraps.length > 0 ? (i + 1) % liarTraps.length : 0));
-                }}
-                onPin={handlePinCurrentReceipt}
-              />
-            </div>
           ) : (
             <>
               <section className="card card--command" aria-label="Natural language query">
-                <p className="card-label">Ask F1 Telemetry (Deterministic NL → AST · press /)</p>
-                <form className="nl-form" onSubmit={handleAskSubmit}>
+                <div className="explorer-head-row">
+                  <p className="card-label" style={{ margin: 0 }}>
+                    Ask 2023–2025 F1 Telemetry (press /)
+                  </p>
+                  <div className="explorer-head-actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      data-testid="toggle-filters-btn"
+                      aria-expanded={filtersOpen}
+                      onClick={() => setFiltersOpen((v) => !v)}
+                    >
+                      {filtersOpen ? "Hide filters" : "Customize filters"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-pressed={surface === "compact"}
+                      onClick={() => setSurface((s) => (s === "receipt" ? "compact" : "receipt"))}
+                    >
+                      {surface === "compact" ? "Comfortable view" : "Compact view"}
+                    </button>
+                    <button type="button" className="btn" onClick={() => void handleCopyLink()}>
+                      {copyLinkStatus === "copied"
+                        ? "Link copied"
+                        : copyLinkStatus === "failed"
+                          ? "Clipboard unavailable"
+                          : "Share URL"}
+                    </button>
+                  </div>
+                </div>
+
+                <form className="nl-form" onSubmit={handleAskSubmit} style={{ marginTop: 10 }}>
                   <input
                     ref={promptInputRef}
                     type="text"
@@ -681,6 +599,7 @@ export function App() {
                     Run query
                   </button>
                 </form>
+
                 <div className="nl-presets">
                   {PRESET_QUESTIONS.map((preset) => (
                     <button
@@ -693,6 +612,7 @@ export function App() {
                     </button>
                   ))}
                 </div>
+
                 {nlNotice && (
                   <div
                     className="banner banner--warning"
@@ -721,6 +641,18 @@ export function App() {
                 )}
               </section>
 
+              {filtersOpen && (
+                <QuerySentence
+                  ast={ast}
+                  onChange={(next) => {
+                    setNlNotice(null);
+                    setNlWarning(null);
+                    setQuestion("");
+                    setAst(next);
+                  }}
+                />
+              )}
+
               {!nlNotice && (
                 <div id="results" tabIndex={-1}>
                   <ResultsView
@@ -739,40 +671,18 @@ export function App() {
                         className="btn"
                         data-testid="tear-pin-btn"
                         onClick={handlePinCurrentReceipt}
-                        title="Tear off and pin to evidence board (shortcut: P)"
+                        title="Pin verdict to evidence board (shortcut: P)"
                       >
-                        Tear &amp; pin <kbd className="kbd">P</kbd>
+                        Pin evidence <kbd className="kbd">P</kbd>
                       </button>
                     }
                   />
                 </div>
               )}
-
-              <QuerySentence
-                ast={ast}
-                onChange={(next) => {
-                  setNlNotice(null);
-                  setNlWarning(null);
-                  setQuestion("");
-                  setAst(next);
-                }}
-              />
             </>
           )}
 
           <PinnedBoard items={pinnedReceipts} onRemove={handleRemovePinned} />
-
-          <div className="mobile-inspector-toggle-wrap">
-            <button
-              type="button"
-              className="btn mobile-inspector-toggle"
-              data-testid="mobile-inspector-toggle"
-              aria-expanded={inspectorOpen}
-              onClick={() => setInspectorOpen((v) => !v)}
-            >
-              {inspectorOpen ? "Hide SQL & AST Inspector" : "Show SQL & AST Inspector"}
-            </button>
-          </div>
         </div>
 
         {inspectorOpen && (

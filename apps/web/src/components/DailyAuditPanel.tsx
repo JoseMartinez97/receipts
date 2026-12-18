@@ -21,6 +21,8 @@ interface DailyAuditPanelProps {
   readonly verifications: Record<string, VerificationResult>;
   readonly results?: Record<string, QueryExecutionResult>;
   readonly simpsonByRound?: Record<string, readonly SimpsonFinding[]>;
+  readonly inspectorOpen?: boolean;
+  readonly onToggleInspector?: () => void;
   readonly onSelectRound: (index: number) => void;
   readonly onGuess: (
     round: DailyChallengeRound,
@@ -31,23 +33,30 @@ interface DailyAuditPanelProps {
   readonly onPlayBonus: () => void;
 }
 
-const VERDICT_OPTIONS: ReadonlyArray<{
+const TRAP_OPTIONS: ReadonlyArray<{
   readonly choice: AuditVerdictChoice;
   readonly label: string;
   readonly hint: string;
 }> = [
-  { choice: "verified", label: "✓ Verified", hint: "Backed cleanly by telemetry" },
-  { choice: "avg_of_ratios", label: "✗ Mean of race means", hint: "Unweighted race averages" },
+  {
+    choice: "avg_of_ratios",
+    label: "✗ Mean of race means",
+    hint: "Averages race averages instead of weighting every lap/stop",
+  },
   {
     choice: "incomparable_windows",
-    label: "✗ Incomparable windows",
-    hint: "Unequal rounds or stint length",
+    label: "✗ Unequal windows",
+    hint: "Compares different round counts or mismatched stint lengths",
   },
-  { choice: "ungrounded_prose", label: "✗ Invented stat", hint: "Number not backed by SQL" },
+  {
+    choice: "ungrounded_prose",
+    label: "✗ Invented stat",
+    hint: "Cites a figure that doesn't exist in the telemetry",
+  },
   {
     choice: "simpson_paradox",
-    label: "✗ Simpson's paradox lie",
-    hint: "Compound/stint mix reversal",
+    label: "✗ Simpson's paradox",
+    hint: "Overall pace flips because of tyre compound or stint mix",
   },
 ];
 
@@ -58,6 +67,8 @@ export function DailyAuditPanel({
   verifications,
   results = {},
   simpsonByRound = {},
+  inspectorOpen = false,
+  onToggleInspector,
   onSelectRound,
   onGuess,
   onPinRound,
@@ -68,7 +79,7 @@ export function DailyAuditPanel({
   if (!challenge || challenge.rounds.length === 0) {
     return (
       <section className="card" aria-busy="true">
-        <p className="card-label">Dealing today's 5 F1 audit rounds in DuckDB-WASM…</p>
+        <p className="card-label">Loading 66,484 F1 laps in local DuckDB-WASM…</p>
       </section>
     );
   }
@@ -106,19 +117,47 @@ export function DailyAuditPanel({
     setTimeout(() => setCopyStatus("idle"), 2000);
   }
 
+  const verifiedSelected = currentGuess === "verified";
+  const verifiedExpected = Boolean(currentEval && currentRound.expectedVerdict === "verified");
+
   return (
     <section className="liar-stage" aria-label="Daily 5-round F1 audit" data-testid="daily-panel">
+      <div className="mission-banner">
+        <div className="mission-copy">
+          <h1 className="mission-title">Spot the F1 Stat Lie</h1>
+          <p className="mission-subtitle">
+            An AI analyst makes <strong>5 claims</strong> about real 2023–2025 Formula 1 races. Call
+            whether each claim holds up or hides a statistical trap — then see live DuckDB telemetry
+            prove it.
+          </p>
+        </div>
+        <ol className="mission-steps" aria-label="How to play">
+          <li className="mission-step">
+            <span className="mission-step-num tabular">01</span>
+            <span>Read the pundit's claim below</span>
+          </li>
+          <li className="mission-step">
+            <span className="mission-step-num tabular">02</span>
+            <span>Call Verified or pick the statistical trap</span>
+          </li>
+          <li className="mission-step">
+            <span className="mission-step-num tabular">03</span>
+            <span>Inspect the live telemetry verdict &amp; SQL</span>
+          </li>
+        </ol>
+      </div>
+
       <div className="card">
         <div className="daily-topbar">
           <div>
             <p className="card-label" style={{ margin: 0 }} data-testid="daily-header-label">
               {isBonus
                 ? `Bonus Audit Slate #${challenge.variant}`
-                : `Daily Pit-Wall Audit · ${challenge.dateKey}`}
+                : `Daily Telemetry Challenge · ${challenge.dateKey}`}
             </p>
             <p className="daily-stats tabular" data-testid="daily-score-stats">
-              Round {currentRound.index}/{rounds.length} · Score: <strong>{totalScore}</strong>/
-              {rounds.length * 100}
+              Round <strong>{currentRound.index}</strong> of {rounds.length} · Score:{" "}
+              <strong>{totalScore}</strong>/{rounds.length * 100}
               {!isBonus && ` · Streak: ${progress.streak}d`}
             </p>
           </div>
@@ -167,62 +206,93 @@ export function DailyAuditPanel({
           </div>
         </div>
 
-        <p className="liar-context" style={{ marginTop: 10 }}>
+        <p className="liar-context" style={{ marginTop: 12 }}>
           {currentRound.contextTag}
         </p>
 
         <blockquote className="liar-quote" data-testid="daily-analyst-quote">
-          <span className="liar-quote-prefix">The analyst claims:</span> “
-          {currentRound.analystQuote}”
+          <span className="liar-quote-prefix">AI Analyst Claim:</span> “{currentRound.analystQuote}”
         </blockquote>
 
-        <fieldset className="daily-verdicts" aria-label="Choose your audit verdict">
-          {VERDICT_OPTIONS.map((opt) => {
-            const selected = currentGuess === opt.choice;
-            const isExpected = Boolean(currentEval && currentRound.expectedVerdict === opt.choice);
-            return (
-              <button
-                key={opt.choice}
-                type="button"
-                className={`daily-verdict-btn ${selected ? "daily-verdict-btn--selected" : ""} ${isExpected ? "daily-verdict-btn--truth" : ""}`}
-                data-testid={`verdict-${opt.choice}`}
-                disabled={Boolean(currentGuess) || !activeVerification}
-                onClick={() => handleAnswer(opt.choice)}
-              >
-                <span className="daily-verdict-title">{opt.label}</span>
-                <span className="daily-verdict-hint">{opt.hint}</span>
-              </button>
-            );
-          })}
-        </fieldset>
+        <div className="verdict-groups">
+          <div className="verdict-group">
+            <p className="verdict-group-label">Is this claim backed by telemetry?</p>
+            <button
+              type="button"
+              className={`daily-verdict-btn daily-verdict-btn--verified ${verifiedSelected ? "daily-verdict-btn--selected" : ""} ${verifiedExpected ? "daily-verdict-btn--truth" : ""}`}
+              data-testid="verdict-verified"
+              disabled={Boolean(currentGuess) || !activeVerification}
+              onClick={() => handleAnswer("verified")}
+            >
+              <span className="daily-verdict-title">✓ True — Verified by telemetry</span>
+              <span className="daily-verdict-hint">
+                No statistical trick; the numbers and methodology hold up
+              </span>
+            </button>
+          </div>
+
+          <fieldset className="verdict-group verdict-group--traps" aria-label="Or call a trap">
+            <legend className="verdict-group-label">
+              Or call the statistical trap (+100 pts exact · +40 pts any trap)
+            </legend>
+            <div className="daily-verdicts">
+              {TRAP_OPTIONS.map((opt) => {
+                const selected = currentGuess === opt.choice;
+                const isExpected = Boolean(
+                  currentEval && currentRound.expectedVerdict === opt.choice,
+                );
+                return (
+                  <button
+                    key={opt.choice}
+                    type="button"
+                    className={`daily-verdict-btn ${selected ? "daily-verdict-btn--selected" : ""} ${isExpected ? "daily-verdict-btn--truth" : ""}`}
+                    data-testid={`verdict-${opt.choice}`}
+                    disabled={Boolean(currentGuess) || !activeVerification}
+                    onClick={() => handleAnswer(opt.choice)}
+                  >
+                    <span className="daily-verdict-title">{opt.label}</span>
+                    <span className="daily-verdict-hint">{opt.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        </div>
 
         {currentEval && (
           <div
             className={`banner ${currentEval.correct ? "banner--verified" : "banner--warning"}`}
             role="status"
             data-testid="daily-round-feedback"
-            style={{ marginTop: 12 }}
+            style={{ marginTop: 14 }}
           >
             <div>
               <p className="banner-title">
                 {currentEval.correct
                   ? `+${currentEval.scoreAwarded} pts · Exact call!`
                   : currentEval.scoreAwarded > 0
-                    ? `+${currentEval.scoreAwarded} pts · You caught the lie, though the exact flaw was ${currentRound.expectedLabel}`
-                    : `0 pts · Audited verdict: ${currentRound.expectedLabel}`}
+                    ? `+${currentEval.scoreAwarded} pts · You caught the lie — exact flaw: ${currentRound.expectedLabel}`
+                    : `0 pts · Telemetry verdict: ${currentRound.expectedLabel}`}
               </p>
               <p className="banner-body">{currentRound.explanation}</p>
             </div>
-            {activeIndex < rounds.length - 1 && (
-              <button
-                type="button"
-                className="btn btn--primary"
-                data-testid="daily-next-btn"
-                onClick={() => onSelectRound(activeIndex + 1)}
-              >
-                Next round ({activeIndex + 2}/{rounds.length}) →
-              </button>
-            )}
+            <div className="liar-actions">
+              {onToggleInspector && (
+                <button type="button" className="btn" onClick={onToggleInspector}>
+                  {inspectorOpen ? "Hide SQL" : "Inspect SQL"}
+                </button>
+              )}
+              {activeIndex < rounds.length - 1 && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  data-testid="daily-next-btn"
+                  onClick={() => onSelectRound(activeIndex + 1)}
+                >
+                  Next round ({activeIndex + 2}/{rounds.length}) →
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -240,7 +310,7 @@ export function DailyAuditPanel({
                 data-testid="tear-pin-btn"
                 onClick={() => onPinRound(currentRound, activeVerification)}
               >
-                Tear &amp; pin <kbd className="kbd">P</kbd>
+                Pin evidence <kbd className="kbd">P</kbd>
               </button>
             }
           />

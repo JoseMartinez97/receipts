@@ -5,29 +5,33 @@ const ENGINE_READY_TEXT = "66,484 clean laps · local WASM";
 test.describe("mobile viewport (375x812)", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test("loads with no horizontal scroll, full-width receipt, 44x44 buttons, collapsible inspector, and usable Daily & Liar modes", async ({
+  test("loads Daily Game with zero horizontal scroll, 44x44 buttons, on-demand SQL inspector, and usable Explore Data tab", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(page.getByTestId("engine-status")).toContainText(ENGINE_READY_TEXT, {
       timeout: 20_000,
     });
+    await expect(page.getByTestId("daily-panel")).toBeVisible();
 
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
     expect(hasHorizontalScroll).toBe(false);
 
-    const receiptBox = await page.getByTestId("receipt-card").boundingBox();
-    expect(receiptBox).not.toBeNull();
-    expect(receiptBox?.width ?? 0).toBeGreaterThanOrEqual(330);
+    // Answer round 1 and verify telemetry monitor renders full-width with zero overflow
+    await page.getByTestId("verdict-verified").click();
+    await expect(page.getByTestId("daily-round-feedback")).toBeVisible();
+    const monitorBox = await page.getByTestId("receipt-card").boundingBox();
+    expect(monitorBox).not.toBeNull();
+    expect(monitorBox?.width ?? 0).toBeGreaterThanOrEqual(330);
 
+    // SQL Inspector starts closed and toggles cleanly
     await expect(page.getByTestId("inspector-sql")).toHaveCount(0);
-    const toggleBtn = page.getByTestId("mobile-inspector-toggle");
-    await expect(toggleBtn).toBeVisible();
-    await toggleBtn.click();
+    await page.getByTestId("toggle-inspector-btn").click();
     await expect(page.getByTestId("inspector-sql")).toBeVisible();
 
+    // All visible buttons meet >= 44x44 mobile tap target
     const tooSmallButtons = await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll("button"));
       return buttons
@@ -43,28 +47,12 @@ test.describe("mobile viewport (375x812)", () => {
     });
     expect(tooSmallButtons).toEqual([]);
 
-    // Daily Audit mode usable with >= 44x44 tap targets and zero overflow
-    await page.getByTestId("mode-daily-btn").click();
-    await expect(page.getByTestId("daily-panel")).toBeVisible();
-    await page.getByTestId("verdict-verified").click();
-    await expect(page.getByTestId("daily-round-feedback")).toBeVisible();
-    const dailyOverflow = await page.evaluate(
+    // Switch to Explore Data and verify zero overflow
+    await page.getByTestId("mode-explorer-btn").click();
+    await expect(page.getByTestId("primary-kpi")).toHaveText("80.266s");
+    const explorerOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
-    expect(dailyOverflow).toBe(false);
-
-    // Liar Mode usable on mobile with zero horizontal scroll
-    await page.getByTestId("liar-mode-toggle").click();
-    await expect(page.getByTestId("liar-panel")).toBeVisible();
-    await expect(page.getByTestId("receipt-stamp").first()).toContainText("REJECTED");
-    await page.getByTestId("reveal-trick-btn").click();
-    await expect(page.getByTestId("liar-explanation")).toBeVisible();
-    await page.getByTestId("next-lie-btn").click();
-    await expect(page.getByTestId("liar-trap-label")).toContainText("Trap 2/4");
-
-    const liarOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    );
-    expect(liarOverflow).toBe(false);
+    expect(explorerOverflow).toBe(false);
   });
 });

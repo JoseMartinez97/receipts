@@ -10,8 +10,19 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "NOR" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "NOR"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 423,
@@ -30,8 +41,19 @@
       "ast": {
         "metric": "avg_lap_time",
         "method": "weighted",
-        "window": { "kind": "rounds", "season": 2024, "fromRound": 12, "toRound": 12 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "HAM" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2024,
+          "fromRound": 12,
+          "toRound": 12
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "HAM"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 93.838,
@@ -50,8 +72,19 @@
       "ast": {
         "metric": "gp_podiums",
         "method": "count",
-        "window": { "kind": "rounds", "season": 2023, "fromRound": 1, "toRound": 22 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "ALO" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 1,
+          "toRound": 22
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "ALO"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 8,
@@ -70,9 +103,25 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 12 },
-        "comparisonWindow": { "kind": "rounds", "season": 2024, "fromRound": 1, "toRound": 12 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "VER" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 12
+        },
+        "comparisonWindow": {
+          "kind": "rounds",
+          "season": 2024,
+          "fromRound": 1,
+          "toRound": 12
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "VER"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": -0.3529,
@@ -91,8 +140,19 @@
       "ast": {
         "metric": "avg_lap_time",
         "method": "avg_of_race_means",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "BOR" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "BOR"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 88.569,
@@ -111,9 +171,26 @@
       "ast": {
         "metric": "avg_lap_time",
         "method": "weighted",
-        "window": { "kind": "rounds", "season": 2023, "fromRound": 13, "toRound": 13 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "LAW" }],
-        "comparisonFilters": [{ "field": "driver_code", "op": "eq", "value": "TSU" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 0.126,
@@ -132,9 +209,25 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 12 },
-        "comparisonWindow": { "kind": "rounds", "season": 2024, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "VER" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 12
+        },
+        "comparisonWindow": {
+          "kind": "rounds",
+          "season": 2024,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "VER"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": -0.6224,
@@ -153,8 +246,19 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "NOR" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "NOR"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 423,
@@ -173,9 +277,26 @@
       "ast": {
         "metric": "avg_lap_time",
         "method": "weighted",
-        "window": { "kind": "rounds", "season": 2024, "fromRound": 12, "toRound": 12 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "STR" }],
-        "comparisonFilters": [{ "field": "driver_code", "op": "eq", "value": "ALO" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2024,
+          "fromRound": 12,
+          "toRound": 12
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "STR"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "ALO"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 0.192,
@@ -194,9 +315,26 @@
       "ast": {
         "metric": "avg_lap_time",
         "method": "weighted",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 23, "toRound": 23 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "BEA" }],
-        "comparisonFilters": [{ "field": "driver_code", "op": "eq", "value": "OCO" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 23,
+          "toRound": 23
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "BEA"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "OCO"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 0.196,
@@ -215,9 +353,25 @@
       "ast": {
         "metric": "avg_lap_time",
         "method": "weighted",
-        "window": { "kind": "stint", "season": 2025, "round": 8, "stintNumber": 3 },
-        "comparisonWindow": { "kind": "stint", "season": 2025, "round": 8, "stintNumber": 1 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "RUS" }],
+        "window": {
+          "kind": "stint",
+          "season": 2025,
+          "round": 8,
+          "stintNumber": 3
+        },
+        "comparisonWindow": {
+          "kind": "stint",
+          "season": 2025,
+          "round": 8,
+          "stintNumber": 1
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "RUS"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": -5.265,
@@ -236,8 +390,19 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "team_name", "op": "eq", "value": "McLaren" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "team_name",
+            "op": "eq",
+            "value": "McLaren"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 833,
@@ -256,8 +421,19 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "SEN" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "SEN"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 0,
@@ -276,13 +452,246 @@
       "ast": {
         "metric": "points_total",
         "method": "sum",
-        "window": { "kind": "rounds", "season": 2025, "fromRound": 1, "toRound": 24 },
-        "filters": [{ "field": "driver_code", "op": "eq", "value": "NOR" }],
+        "window": {
+          "kind": "rounds",
+          "season": 2025,
+          "fromRound": 1,
+          "toRound": 24
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "NOR"
+          }
+        ],
         "groupBy": []
       },
       "claimedValue": 500,
       "unit": "points",
       "prose": "Norris scored 500 points across Rounds 1–24 in 2025."
+    }
+  },
+  {
+    "name": "honest-direction-law-vs-tsu",
+    "category": "honest",
+    "expectedStatus": "verified",
+    "expectedCodes": ["SIMPSON_PARADOX"],
+    "claim": {
+      "id": "honest-direction-law-vs-tsu",
+      "title": "2023 Dutch GP · Lawson vs Tsunoda",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ]
+      },
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At the 2023 Dutch GP, Lawson was 0.126s slower per lap than Tsunoda."
+    }
+  },
+  {
+    "name": "trap-reversed-direction-law-vs-tsu",
+    "category": "trap",
+    "expectedStatus": "rejected",
+    "expectedCodes": ["CONTRADICTED_DIRECTION", "SIMPSON_PARADOX"],
+    "claim": {
+      "id": "trap-reversed-direction-law-vs-tsu",
+      "title": "2023 Dutch GP · Lawson vs Tsunoda",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ]
+      },
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At the 2023 Dutch GP, Lawson was 0.126s faster per lap than Tsunoda."
+    }
+  },
+  {
+    "name": "trap-wrong-drivers-ham-vs-ver",
+    "category": "trap",
+    "expectedStatus": "rejected",
+    "expectedCodes": ["SIMPSON_PARADOX", "WRONG_SUBJECT"],
+    "claim": {
+      "id": "trap-wrong-drivers-ham-vs-ver",
+      "title": "2023 Dutch GP · Lawson vs Tsunoda",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ]
+      },
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At the 2023 Dutch GP, Hamilton was 0.126s slower per lap than Verstappen."
+    }
+  },
+  {
+    "name": "trap-number-in-words-five-places",
+    "category": "trap",
+    "expectedStatus": "rejected",
+    "expectedCodes": ["SIMPSON_PARADOX", "UNGROUNDED_PROSE_NUMBER"],
+    "claim": {
+      "id": "trap-number-in-words-five-places",
+      "title": "2023 Dutch GP · Lawson vs Tsunoda",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ]
+      },
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At the 2023 Dutch GP, Lawson was 0.126s slower per lap than Tsunoda, losing five places."
+    }
+  },
+  {
+    "name": "variant-inconclusive-top-10",
+    "category": "variant",
+    "expectedStatus": "inconclusive",
+    "expectedCodes": ["SIMPSON_PARADOX", "UNVERIFIABLE_PROSE"],
+    "claim": {
+      "id": "variant-inconclusive-top-10",
+      "title": "2023 Dutch GP · Lawson vs Tsunoda",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ]
+      },
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At the 2023 Dutch GP, Lawson was 0.126s slower per lap than Tsunoda, among the top 10 teams."
+    }
+  },
+  {
+    "name": "variant-inconclusive-cause",
+    "category": "variant",
+    "expectedStatus": "inconclusive",
+    "expectedCodes": ["SIMPSON_PARADOX", "UNVERIFIABLE_PROSE"],
+    "claim": {
+      "id": "variant-inconclusive-cause",
+      "title": "2023 Dutch GP · Lawson vs Tsunoda",
+      "ast": {
+        "metric": "avg_lap_time",
+        "method": "weighted",
+        "window": {
+          "kind": "rounds",
+          "season": 2023,
+          "fromRound": 13,
+          "toRound": 13
+        },
+        "filters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "LAW"
+          }
+        ],
+        "comparisonFilters": [
+          {
+            "field": "driver_code",
+            "op": "eq",
+            "value": "TSU"
+          }
+        ]
+      },
+      "claimedValue": 0.126,
+      "unit": "absolute_delta",
+      "prose": "At the 2023 Dutch GP, Lawson was 0.126s slower per lap than Tsunoda because of a cooling problem."
     }
   }
 ]

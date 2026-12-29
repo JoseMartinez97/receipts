@@ -136,12 +136,13 @@ export function Receipt({
 
   const statusLabel = getResultStatusLabel(verification.issues);
   const isRejected = statusLabel === "Rejected";
-  const isCaveat = statusLabel === "Verified with caveats";
+  const isInconclusive = statusLabel === "Inconclusive";
+  const isCaveat = isInconclusive || statusLabel === "Verified with caveats";
   const hasL1OrL2Error = verification.issues.some(
     (i) => i.severity === "error" && (i.layer === 1 || i.layer === 2),
   );
   const ungroundedTokens = extractUngroundedTokens(verification.issues);
-  const stampSymbol = isRejected ? "✗" : isCaveat ? "⚠" : "✓";
+  const stampSymbol = isRejected ? "✗" : isInconclusive ? "?" : isCaveat ? "⚠" : "✓";
   const toneMod = isRejected ? "rejected" : isCaveat ? "caveat" : "verified";
 
   const l1 = layerStatus(verification.issues, 1);

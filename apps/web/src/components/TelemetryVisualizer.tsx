@@ -355,9 +355,13 @@ export function TelemetryVisualizer({
           <h2 className="telemetry-heading">{METRIC_LABELS[ast.metric]}</h2>
         </div>
         <span
-          className={`telemetry-pill ${verification.status === "rejected" ? "telemetry-pill--err" : "telemetry-pill--ok"}`}
+          className={`telemetry-pill ${verification.status === "rejected" ? "telemetry-pill--err" : verification.status === "inconclusive" ? "telemetry-pill--warn" : "telemetry-pill--ok"}`}
         >
-          {verification.status === "rejected" ? "FLAGGED" : "CLEAN"}
+          {verification.status === "rejected"
+            ? "FLAGGED"
+            : verification.status === "inconclusive"
+              ? "INCONCLUSIVE"
+              : "CLEAN"}
         </span>
       </div>
 

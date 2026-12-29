@@ -5,10 +5,11 @@ import {
   type VerificationIssue,
 } from "@receipts/engine";
 
-export type ResultStatusLabel = "Verified" | "Verified with caveats" | "Rejected";
+export type ResultStatusLabel = "Verified" | "Verified with caveats" | "Inconclusive" | "Rejected";
 
 export function getResultStatusLabel(issues: readonly VerificationIssue[]): ResultStatusLabel {
   if (issues.some((i) => i.severity === "error")) return "Rejected";
+  if (issues.some((i) => i.severity === "inconclusive")) return "Inconclusive";
   if (issues.length > 0) return "Verified with caveats";
   return "Verified";
 }

@@ -14,7 +14,7 @@ const VerdictSchema = z.enum([
 const RoundEvaluationSchema = z.object({
   correct: z.boolean(),
   scoreAwarded: z.number(),
-  actualStamp: z.enum(["Verified", "Verified with caveats", "Rejected"]),
+  actualStamp: z.enum(["Verified", "Verified with caveats", "Inconclusive", "Rejected"]),
   detectedVerdict: VerdictSchema,
 });
 

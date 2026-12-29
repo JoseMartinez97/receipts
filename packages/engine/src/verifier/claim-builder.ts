@@ -110,6 +110,12 @@ function buildProse(ast: QueryAST, value: number, unit: ClaimUnit, row: SqlRow):
 
     const absPct = `${Math.abs(value * 100).toFixed(1)}%`;
     const verb = value < -0.002 ? "fell" : value > 0.002 ? "rose" : "held steady";
+    if (ast.comparisonFilters && baseVal !== null && currVal !== null) {
+      // Two subjects, not one that changed over time: "rose from" would credit one with both.
+      const word = value < -0.002 ? "were lower" : value > 0.002 ? "were higher" : "were level";
+      const signed = value < 0 ? `−${absPct}` : `+${absPct}`;
+      return `${metricTitle} ${scope} ${word} ${baseDesc} ${winLabel} (${formatEndpoint(currVal, ast.metric)} vs ${formatEndpoint(baseVal, ast.metric)}, ${signed}).`;
+    }
     if (baseVal !== null && currVal !== null) {
       const signed = value < 0 ? `−${absPct}` : `+${absPct}`;
       return `${metricTitle} ${scope} ${verb} from ${formatEndpoint(baseVal, ast.metric)} to ${formatEndpoint(currVal, ast.metric)} (${signed}) ${winLabel} ${baseDesc}.`;

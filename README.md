@@ -5,7 +5,7 @@
 
 **Spot the F1 stat lie — every analytical claim audited live on 66,484 real Formula 1 laps in your browser.**
 
-**Live demo:** https://receipts-f4-b51b.vercel.app
+**Live demo:** https://receipts-orcin.vercel.app
 
 ![receipts F1 telemetry audit demo](./docs/media/demo.gif)
 

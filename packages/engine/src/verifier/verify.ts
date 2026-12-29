@@ -4,9 +4,7 @@ import {
   type QueryAST,
   type QueryASTInput,
   QueryASTSchema,
-  roundsWindowLength,
 } from "../ast/schema.js";
-import { F1_DRIVER_NAMES } from "../dataset/f1.js";
 import type { QueryExecutionResult, SqlRow } from "../worker/protocol.js";
 import {
   detectSimpsonParadox,
@@ -14,6 +12,7 @@ import {
   lintStintSampleDisparity,
   type SubgroupDelta,
 } from "./lint.js";
+import { checkProse, type SegmentDeltas, segmentDimensionsInProse } from "./prose.js";
 import {
   type ClaimUnit,
   type StructuredClaim,
@@ -105,88 +104,7 @@ function checkExecution(
   return { actual, issues: [] };
 }
 
-// ---------------------------------------------------------------- Layer 3
-
-const NUMBER_RE = /(?<![A-Za-z])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![A-Za-z])\d+(?:\.\d+)?/g;
-
-function displayScale(value: number, unit: ClaimUnit): number {
-  return unit === "relative_delta" ? value * 100 : value;
-}
-
-function matchesAtWrittenPrecision(token: string, value: number): boolean {
-  const decimals = token.split(".")[1]?.length ?? 0;
-  return Number(token) === Number(Math.abs(value).toFixed(decimals));
-}
-
-function extractWindowGroundedNumbers(ast: QueryAST): number[] {
-  const nums: number[] = [];
-  const windows = [ast.window, ast.comparisonWindow].filter(
-    (w): w is NonNullable<typeof w> => w !== undefined,
-  );
-  for (const w of windows) {
-    nums.push(w.season);
-    if (w.kind === "rounds") {
-      nums.push(w.fromRound, w.toRound, roundsWindowLength(w));
-    } else {
-      nums.push(w.round, w.stintNumber);
-    }
-  }
-  return nums;
-}
-
-/**
- * Every number in the prose must come from the query result (`claimedValue`,
- * `baseline_value`, `current_value`, `delta_abs`, `delta_rel`), sample counts
- * (`baseline_sample`, `current_sample`, `sample_count`), or window metadata
- * (season, round, stint number). Anything else is flagged as fabricated.
- */
-function checkProseGrounding(
-  claim: StructuredClaim,
-  verifiedValue: number | null,
-  layer1Row?: SqlRow,
-): VerificationIssue[] {
-  const issues: VerificationIssue[] = [];
-
-  const comparisonNumbers: number[] = [];
-  if (verifiedValue !== null && layer1Row) {
-    const baseVal = toNumber(layer1Row["baseline_value"]);
-    const currVal = toNumber(layer1Row["current_value"]);
-    const absVal = toNumber(layer1Row["delta_abs"]);
-    const relVal = toNumber(layer1Row["delta_rel"]);
-    const sampleVal = toNumber(layer1Row["sample_count"]);
-    const baseSample = toNumber(layer1Row["baseline_sample"]);
-    const currSample = toNumber(layer1Row["current_sample"]);
-    if (baseVal !== null) comparisonNumbers.push(baseVal);
-    if (currVal !== null) comparisonNumbers.push(currVal);
-    if (absVal !== null) comparisonNumbers.push(absVal);
-    if (relVal !== null) comparisonNumbers.push(relVal * 100);
-    if (sampleVal !== null) comparisonNumbers.push(sampleVal);
-    if (baseSample !== null) comparisonNumbers.push(baseSample);
-    if (currSample !== null) comparisonNumbers.push(currSample);
-  }
-
-  const groundedValues = [
-    ...(verifiedValue === null ? [] : [displayScale(verifiedValue, claim.unit)]),
-    ...comparisonNumbers,
-    ...extractWindowGroundedNumbers(claim.ast),
-  ];
-
-  for (const raw of claim.prose.match(NUMBER_RE) ?? []) {
-    const token = raw.replaceAll(",", "");
-    if (!groundedValues.some((v) => matchesAtWrittenPrecision(token, v))) {
-      issues.push({
-        layer: 3,
-        code: "UNGROUNDED_PROSE_NUMBER",
-        severity: "error",
-        message: `"${raw}" in the prose does not match any verified query output or window number.`,
-      });
-    }
-  }
-
-  return issues;
-}
-
-// ---------------------------------------------------------------- Simpson & causal prose
+// ---------------------------------------------------------------- Segments & Simpson
 
 export interface SimpsonFinding {
   readonly dimension: FilterField;
@@ -195,148 +113,61 @@ export interface SimpsonFinding {
   readonly aggregateDeltaAbs: number;
 }
 
-const SEGMENT_SYNONYMS: Record<string, RegExp> = {
-  SOFT: /\bsofts?\b/i,
-  MEDIUM: /\bmediums?\b/i,
-  HARD: /\bhards?\b/i,
-  INTERMEDIATE: /\b(intermediates?|inters?)\b/i,
-  WET: /\bwets?\b/i,
-  dry: /\bdry\b/i,
-  wet: /\bwet\b/i,
-};
-
-const UNIVERSAL_COMPOUND_RE =
-  /\b(every|each|all|both)\s+(tyre|tire|compound|compounds|tyres|tires)\b/i;
-const FASTER_RE = /\b(faster|quicker|outperformed|beat|led|faster than|quicker than)\b/i;
-const SLOWER_RE = /\b(slower|trailed|lagged|lost to|behind)\b/i;
-const CLAUSE_SPLIT_RE =
-  /[.!?;]+|\b(?:because|even though|although|though|while|whereas|despite)\b/i;
-
-function entityAliases(filters: QueryAST["filters"] | undefined): RegExp[] {
-  if (!filters || filters.length === 0) return [];
-  const patterns: RegExp[] = [];
-  for (const f of filters) {
-    if (f.op === "eq") {
-      if (f.field === "driver_code") {
-        patterns.push(new RegExp(`\\b${f.value}\\b`, "i"));
-        const fullName = F1_DRIVER_NAMES[f.value];
-        if (fullName) {
-          const last = fullName.split(" ").slice(-1)[0] ?? fullName;
-          patterns.push(new RegExp(`\\b${last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"));
-        }
-      } else {
-        patterns.push(new RegExp(`\\b${f.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"));
-      }
-    }
-  }
-  return patterns;
-}
-
-function segmentMatchesClause(segment: string, clause: string): boolean {
-  const re = SEGMENT_SYNONYMS[segment];
-  if (re) return re.test(clause);
-  return new RegExp(`\\b${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause);
-}
-
-/**
- * Layer 3 causal prose check for F1 Simpson's paradox:
- * Flags when a clause names specific compounds (or asserts "on every/both compound(s)")
- * AND falsely attributes faster per-compound pace to the baseline entity when every
- * subgroup delta shows the subject (`current`) was actually faster (`deltaAbs < 0` on
- * lower-is-better timing metrics).
- */
-function checkCausalProse(
-  ast: QueryAST,
-  prose: string,
-  simpsonFindings: readonly SimpsonFinding[],
-): VerificationIssue[] {
-  if (simpsonFindings.length === 0) return [];
-  const isLowerBetter = PACE_METRICS.has(ast.metric);
-  const currentRegexes = entityAliases(ast.filters);
-  const baselineRegexes = entityAliases(ast.comparisonFilters);
-
-  const clauses = prose
-    .split(CLAUSE_SPLIT_RE)
-    .map((c) => c.trim())
-    .filter((c) => c.length > 0);
-
-  const issues: VerificationIssue[] = [];
-  const seen = new Set<string>();
-
-  for (const finding of simpsonFindings) {
-    for (const clause of clauses) {
-      const mentionsUniversal =
-        finding.dimension === "compound" && UNIVERSAL_COMPOUND_RE.test(clause);
-      const matchedSegments = mentionsUniversal
-        ? finding.subgroups
-        : finding.subgroups.filter((s) => segmentMatchesClause(s.segment, clause));
-
-      if (matchedSegments.length === 0) continue;
-
-      const claimsFaster = FASTER_RE.test(clause);
-      const claimsSlower = SLOWER_RE.test(clause);
-      if (!claimsFaster && !claimsSlower) continue;
-
-      const currentIdx = currentRegexes.map((r) => clause.search(r)).find((i) => i >= 0) ?? -1;
-      const baselineIdx = baselineRegexes.map((r) => clause.search(r)).find((i) => i >= 0) ?? -1;
-
-      // Who is claimed to be faster in this clause?
-      // "TSU was faster than LAW on both compounds" -> baselinePos < currentPos with FASTER_RE
-      // "LAW was slower than TSU on Soft and Hard" -> currentPos >= 0 with SLOWER_RE
-      let claimedCurrentFaster: boolean | null = null;
-      if (claimsFaster && baselineIdx >= 0 && (currentIdx === -1 || baselineIdx < currentIdx)) {
-        claimedCurrentFaster = false;
-      } else if (
-        claimsSlower &&
-        currentIdx >= 0 &&
-        (baselineIdx === -1 || currentIdx < baselineIdx)
-      ) {
-        claimedCurrentFaster = false;
-      } else if (
-        claimsFaster &&
-        currentIdx >= 0 &&
-        (baselineIdx === -1 || currentIdx < baselineIdx)
-      ) {
-        claimedCurrentFaster = true;
-      } else if (
-        claimsSlower &&
-        baselineIdx >= 0 &&
-        (currentIdx === -1 || baselineIdx < currentIdx)
-      ) {
-        claimedCurrentFaster = true;
-      }
-
-      if (claimedCurrentFaster === null) continue;
-
-      const contradicted = matchedSegments.filter((sub) => {
-        if (sub.deltaAbs === 0) return false;
-        const actualCurrentFaster = isLowerBetter ? sub.deltaAbs < 0 : sub.deltaAbs > 0;
-        return actualCurrentFaster !== claimedCurrentFaster;
-      });
-
-      if (contradicted.length > 0) {
-        const names = contradicted.map((s) => s.segment).join(", ");
-        const key = `${finding.dimension}:${names}:${String(claimedCurrentFaster)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        issues.push({
-          layer: 3,
-          code: "CONTRADICTED_CAUSAL_PROSE",
-          severity: "error",
-          message: `The prose claims ${claimedCurrentFaster ? "subject" : "rival"} pace was faster on ${names}, but the per-segment telemetry shows the opposite on every shared compound.`,
-        });
-      }
-    }
-  }
-
-  return issues;
-}
-
 function isPinned(ast: QueryAST, field: FilterField): boolean {
   return ast.filters.some(
     (f) => f.field === field && (f.op === "eq" || (f.op === "in" && f.values.length === 1)),
   );
+}
+
+/** Per-segment deltas of a comparison, keeping only segments with enough laps on both sides. */
+async function loadSegmentDeltas(
+  ast: QueryAST,
+  dimension: FilterField,
+  executor: AstExecutor,
+): Promise<SubgroupDelta[]> {
+  const breakdown = await executor.queryAst({ ...ast, groupBy: [dimension] });
+  return breakdown.rows.flatMap((row) => {
+    const delta = toNumber(row["delta_abs"]);
+    const baseSample = toNumber(row["baseline_sample"]);
+    const currSample = toNumber(row["current_sample"]);
+    const baseVal = toNumber(row["baseline_value"]);
+    const currVal = toNumber(row["current_value"]);
+    if (delta === null || baseVal === null || currVal === null) return [];
+    if (baseSample !== null && baseSample < 3) return [];
+    if (currSample !== null && currSample < 3) return [];
+    return [
+      {
+        segment: String(row[dimension]),
+        deltaAbs: delta,
+        baselineValue: baseVal,
+        currentValue: currVal,
+        ...(baseSample !== null ? { baselineSample: baseSample } : {}),
+        ...(currSample !== null ? { currentSample: currSample } : {}),
+      },
+    ];
+  });
+}
+
+function canSplit(ast: QueryAST): boolean {
+  const isComparison = Boolean(ast.comparisonWindow || ast.comparisonFilters);
+  return isComparison && ast.metric === "avg_lap_time" && ast.method === "weighted";
+}
+
+/** Loads the breakdowns the sentence talks about, so claims about a tyre are checked on that tyre. */
+async function loadSegmentsForProse(
+  claim: StructuredClaim,
+  findings: readonly SimpsonFinding[],
+  executor: AstExecutor,
+): Promise<SegmentDeltas> {
+  const segments: SegmentDeltas = {};
+  if (!canSplit(claim.ast)) return segments;
+  for (const dimension of segmentDimensionsInProse(claim.prose)) {
+    if (isPinned(claim.ast, dimension)) continue;
+    segments[dimension] =
+      findings.find((f) => f.dimension === dimension)?.subgroups ??
+      (await loadSegmentDeltas(claim.ast, dimension, executor));
+  }
+  return segments;
 }
 
 /**
@@ -369,28 +200,7 @@ export async function findSimpsonParadoxes(
     if (dimension === "weather" && ast.metric !== "avg_lap_time") continue;
     if (isPinned(ast, dimension)) continue;
 
-    const breakdown = await executor.queryAst({ ...ast, groupBy: [dimension] });
-    const subgroups: SubgroupDelta[] = breakdown.rows.flatMap((row) => {
-      const delta = toNumber(row["delta_abs"]);
-      const baseSample = toNumber(row["baseline_sample"]);
-      const currSample = toNumber(row["current_sample"]);
-      const baseVal = toNumber(row["baseline_value"]);
-      const currVal = toNumber(row["current_value"]);
-      if (delta === null || baseVal === null || currVal === null) return [];
-      if (baseSample !== null && baseSample < 3) return [];
-      if (currSample !== null && currSample < 3) return [];
-      return [
-        {
-          segment: String(row[dimension]),
-          deltaAbs: delta,
-          baselineValue: baseVal,
-          currentValue: currVal,
-          ...(baseSample !== null ? { baselineSample: baseSample } : {}),
-          ...(currSample !== null ? { currentSample: currSample } : {}),
-        },
-      ];
-    });
-
+    const subgroups = await loadSegmentDeltas(ast, dimension, executor);
     const issue = detectSimpsonParadox(aggregateDelta, subgroups);
     if (issue) {
       const message = `By ${dimension}: ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}`;
@@ -461,12 +271,18 @@ async function computeCorrection(
 
 // ---------------------------------------------------------------- Public API
 
+function statusFor(issues: readonly VerificationIssue[]): VerificationResult["status"] {
+  if (issues.some((i) => i.severity === "error")) return "rejected";
+  return issues.some((i) => i.severity === "inconclusive") ? "inconclusive" : "verified";
+}
+
 /**
  * Runs the 3-layer verification pipeline on an F1 structured claim:
  *   1. Execution — re-runs the QueryAST in DuckDB and checks the numeric match.
  *   2. Methodology — lints aggregation methods, round/stint windows, phantom segments,
  *      and checks unfiltered compound/weather dimensions for Simpson's paradox.
- *   3. Prose — checks every number in the sentence and detects contradicted causal prose.
+ *   3. Prose — checks numbers, names, period and direction. A sentence the rules cannot
+ *      fully read is `inconclusive`, never `verified`.
  */
 export async function verifyClaim(
   input: StructuredClaimInput,
@@ -494,17 +310,23 @@ export async function verifyClaim(
     : await findSimpsonParadoxes(claim.ast, executor, layer1Result);
 
   const layer2 = [...lintIssues, ...simpsonFindings.map((f) => f.issue)];
-  const layer3 = [
-    ...checkProseGrounding(claim, layer1.issues.length === 0 ? layer1.actual : null, row0),
-    ...checkCausalProse(claim.ast, claim.prose, simpsonFindings),
-  ];
+  const layer3 = checkProse({
+    claim,
+    verifiedValue: layer1.issues.length === 0 ? layer1.actual : null,
+    row: row0,
+    segments: await loadSegmentsForProse(claim, simpsonFindings, executor),
+  });
 
-  const issues = [...layer1.issues, ...layer2, ...layer3];
+  const found = [...layer1.issues, ...layer2, ...layer3];
+  // A doubt about the wording adds nothing once the claim is known to be wrong.
+  const issues = found.some((i) => i.severity === "error")
+    ? found.filter((i) => i.severity !== "inconclusive")
+    : found;
   const correction = await computeCorrection(claim, layer1, layer1Result, layer2, executor);
 
   return {
     claimId: claim.id,
-    status: issues.some((i) => i.severity === "error") ? "rejected" : "verified",
+    status: statusFor(issues),
     actualValue: layer1.actual,
     claimedValue: claim.claimedValue,
     issues,

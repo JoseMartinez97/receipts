@@ -1,23 +1,23 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { StructuredClaimInput, ViolationCode } from "./verifier/schema.js";
+import type { StructuredClaimInput, VerificationResult, ViolationCode } from "./verifier/schema.js";
 import { verifyClaim } from "./verifier/verify.js";
 import { createNodeDuckDbSession } from "./worker/node-executor.js";
 
 interface EvalCase {
   readonly name: string;
   readonly category: "honest" | "trap" | "variant";
-  readonly expectedStatus: "verified" | "rejected";
+  readonly expectedStatus: VerificationResult["status"];
   readonly expectedCodes: readonly ViolationCode[];
   readonly claim: StructuredClaimInput;
 }
 
 export interface EvalRowSummary {
   readonly name: string;
-  readonly expectedStatus: "verified" | "rejected";
+  readonly expectedStatus: VerificationResult["status"];
   readonly expectedCodes: readonly string[];
-  readonly actualStatus: "verified" | "rejected";
+  readonly actualStatus: VerificationResult["status"];
   readonly actualCodes: readonly string[];
   readonly ok: boolean;
 }

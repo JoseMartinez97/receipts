@@ -672,7 +672,7 @@ export async function buildDailyChallenge(
 export interface RoundEvaluation {
   readonly correct: boolean;
   readonly scoreAwarded: number;
-  readonly actualStamp: "Verified" | "Verified with caveats" | "Rejected";
+  readonly actualStamp: "Verified" | "Verified with caveats" | "Inconclusive" | "Rejected";
   readonly detectedVerdict: AuditVerdictChoice;
 }
 
@@ -701,9 +701,11 @@ export function evaluateAuditGuess(
   const actualStamp =
     verification.status === "rejected"
       ? "Rejected"
-      : hasWarn
-        ? "Verified with caveats"
-        : "Verified";
+      : verification.status === "inconclusive"
+        ? "Inconclusive"
+        : hasWarn
+          ? "Verified with caveats"
+          : "Verified";
 
   return {
     correct: exact,

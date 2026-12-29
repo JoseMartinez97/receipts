@@ -49,11 +49,11 @@ Open `http://127.0.0.1:4173` — zero API keys, zero backend, and zero external 
 
 Every scalar claim is a typed `StructuredClaim` (`QueryAST` + claimed number + unit + prose) audited deterministically before rendering a verdict:
 
-| Layer                | Sector              | What it checks                                                                                                                                                   | Example failure                                            |
-| -------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **L1 · Execution**   | `S1 · Data Check`   | Compiles `QueryAST` → DuckDB SQL, runs against local `.csv.gz` tables, and compares the result within unit tolerance                                             | `VALUE_MISMATCH`, `EMPTY_RESULT`                           |
-| **L2 · Methodology** | `S2 · Method Check` | Lints AST rules (weighted vs `avg_of_race_means`, equal round/stint windows, phantom drivers/teams) and checks `compound`/`weather` splits for Simpson's paradox | `AVG_OF_RATIOS`, `INCOMPARABLE_WINDOWS`, `SIMPSON_PARADOX` |
-| **L3 · Grounding**   | `S3 · Claim Text`   | Verifies every number in the prose matches the verified SQL output/window and catches causal claims that contradict real subgroup deltas                         | `UNGROUNDED_PROSE_NUMBER`, `CONTRADICTED_CAUSAL_PROSE`     |
+| Layer                | Sector              | What it checks                                                                                                                                                     | Example failure                                                      |
+| -------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| **L1 · Execution**   | `S1 · Data Check`   | Compiles `QueryAST` → DuckDB SQL, runs against local `.csv.gz` tables, and compares the result within unit tolerance                                               | `VALUE_MISMATCH`, `EMPTY_RESULT`                                     |
+| **L2 · Methodology** | `S2 · Method Check` | Lints AST rules (weighted vs `avg_of_race_means`, equal round/stint windows, phantom drivers/teams) and checks `compound`/`weather` splits for Simpson's paradox   | `AVG_OF_RATIOS`, `INCOMPARABLE_WINDOWS`, `SIMPSON_PARADOX`           |
+| **L3 · Grounding**   | `S3 · Claim Text`   | Checks numbers (digits or words), names, period and direction in the sentence against the SQL output. What the rules cannot read is `INCONCLUSIVE`, never verified | `WRONG_SUBJECT`, `CONTRADICTED_DIRECTION`, `UNGROUNDED_PROSE_NUMBER` |
 
 When L1 or L2 rejects a claim, the engine automatically recomputes the true figure (`correctedValue`) so the monitor strikes through the distorted claim alongside the audited DuckDB truth (e.g. `~~23.890s~~ Actual: 23.270s`).
 
@@ -82,7 +82,7 @@ The repo ships a cleaned, deterministic snapshot built from **[OpenF1](https://o
   - `2023 Dutch GP LAW vs TSU` compound Simpson check: **3.50 ms** median (`5.62 ms` p95)
   - `2025` championship points by driver: **1.38 ms** median (`1.99 ms` p95)
   - `2025` `avg_of_race_means` CTE trap: **1.02 ms** median (`1.67 ms` p95)
-- **Verifier evals in CI (`pnpm eval`):** **14/14** F1 cases (honest controls, all 4 trap families, phantom drivers, value mismatches, and Simpson causal lies).
+- **Verifier evals in CI (`pnpm eval`):** **20/20** F1 cases (honest controls, all 4 trap families, phantom drivers, value mismatches, Simpson causal lies, reversed comparisons, wrong drivers, and sentences it must leave undecided).
 - **Tests & accessibility:**
   - **38** unit/integration tests (`@receipts/tokens`, `@receipts/engine`, `@receipts/web`)
   - **24** cross-browser Playwright E2E tests across **Chromium, Firefox, and WebKit** (`pnpm test:e2e`), including `@axe-core/playwright` WCAG 2.1 AA audits (0 serious/critical violations), full keyboard navigation, `prefers-reduced-motion: reduce`, and `375×812` mobile tap-target checks.
@@ -96,7 +96,7 @@ The repo ships a cleaned, deterministic snapshot built from **[OpenF1](https://o
 pnpm lint          # Biome lint + format check
 pnpm typecheck     # Builds the shared packages, then strict TypeScript everywhere
 pnpm test          # Builds the shared packages, then Vitest (tokens, engine, web)
-pnpm eval          # 14-case F1 verifier evaluation suite
+pnpm eval          # 20-case F1 verifier evaluation suite
 pnpm bench         # DuckDB-WASM F1 query latency benchmark
 pnpm build         # Production build (apps/web/dist)
 pnpm test:e2e      # Playwright E2E across Chromium, Firefox, WebKit

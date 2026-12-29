@@ -21,13 +21,13 @@ export interface PinnedReceiptItem {
 const VerificationIssueSchema = z.object({
   layer: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   code: ViolationCodeSchema,
-  severity: z.enum(["error", "warning"]),
+  severity: z.enum(["error", "warning", "inconclusive"]),
   message: z.string(),
 });
 
 const VerificationResultSchema = z.object({
   claimId: z.string().min(1),
-  status: z.enum(["verified", "rejected"]),
+  status: z.enum(["verified", "rejected", "inconclusive"]),
   actualValue: z.number().nullable(),
   claimedValue: z.number(),
   issues: z.array(VerificationIssueSchema),

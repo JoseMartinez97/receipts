@@ -14,14 +14,20 @@ export const ViolationCodeSchema = z.enum([
   // Layer 3 — prose grounding
   "UNGROUNDED_PROSE_NUMBER",
   "CONTRADICTED_CAUSAL_PROSE",
+  "CONTRADICTED_DIRECTION",
+  "WRONG_SUBJECT",
+  "UNVERIFIABLE_PROSE",
 ]);
 export type ViolationCode = z.infer<typeof ViolationCodeSchema>;
 
 export interface VerificationIssue {
   readonly layer: 1 | 2 | 3;
   readonly code: ViolationCode;
-  /** `error` rejects the claim; `warning` keeps it but prints a caveat on the receipt. */
-  readonly severity: "error" | "warning";
+  /**
+   * `error` rejects the claim; `warning` keeps it but prints a caveat on the receipt;
+   * `inconclusive` means the rules cannot decide, so a person has to.
+   */
+  readonly severity: "error" | "warning" | "inconclusive";
   readonly message: string;
 }
 
@@ -67,7 +73,7 @@ export type StructuredClaimInput = z.input<typeof StructuredClaimSchema>;
 
 export interface VerificationResult {
   readonly claimId: string;
-  readonly status: "verified" | "rejected";
+  readonly status: "verified" | "rejected" | "inconclusive";
   /** The value the engine actually computed, or null if the query returned nothing. */
   readonly actualValue: number | null;
   readonly claimedValue: number;

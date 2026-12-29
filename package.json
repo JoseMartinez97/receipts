@@ -2,17 +2,18 @@
   "name": "receipts",
   "version": "0.1.0",
   "private": true,
-  "description": "Verifiable AI analytics. Every claim prints a receipt backed by typed ASTs, DuckDB-WASM, and a 3-layer deterministic verifier.",
+  "description": "Spot the F1 stat lie: a daily game and telemetry explorer backed by typed ASTs, DuckDB-WASM, and a 3-layer deterministic verifier.",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
-    "typecheck": "pnpm -r typecheck",
+    "build:packages": "pnpm --filter \"./packages/*\" build",
+    "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "test": "pnpm -r test",
+    "test": "pnpm build:packages && pnpm -r test",
     "test:e2e": "pnpm --filter @receipts/web test:e2e",
     "build": "pnpm -r build",
     "preview:prod": "node scripts/preview-prod.mjs",

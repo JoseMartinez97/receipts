@@ -1,7 +1,7 @@
 # receipts
 
 [![CI](https://github.com/JoseMartinez97/receipts/actions/workflows/ci.yml/badge.svg)](https://github.com/JoseMartinez97/receipts/actions/workflows/ci.yml)
-[![License: MIT](./LICENSE)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 **Spot the F1 stat lie — every analytical claim audited live on 66,484 real Formula 1 laps in your browser.**
 
@@ -18,12 +18,18 @@ AI analysts and sports pundits present bad statistics with the exact same confid
 `receipts` turns that problem into an interactive **5-round daily Formula 1 audit game** and **live telemetry explorer**, running **100% locally in the browser** via **DuckDB-WASM**:
 
 1. **Play (5 Rounds — "Spot the F1 Stat Lie"):** Read a bold claim about a real 2023–2025 F1 race, decide whether it is **Verified** or hides one of **4 statistical traps**, and immediately see the **Telemetry Verdict Monitor** + live delta visualization prove it.
-2. **Explore Data:** Ask freeform questions in plain English (_"Compare Lawson vs Tsunoda pace at 2023 Dutch GP"_, _"Pit stop duration by team in 2025"_), tweak filters, inspect compound breakdowns, pin verdicts (`P`), and share exact URLs.
+2. **Explore Data:** Ask questions in plain English, read by a rule-based parser (_"Compare Lawson vs Tsunoda pace at 2023 Dutch GP"_, _"Pit stop duration by team in 2025"_), tweak filters, inspect compound breakdowns, pin verdicts (`P`), and share exact URLs.
 3. **Inspect SQL & Data (on demand):** Open the syntax-highlighted **DuckDB SQL**, validated **Zod `QueryAST`**, and live **Source Rows** in one click.
 
 | Daily 5-Round Telemetry Audit                          | Simpson's Paradox Explorer & SQL Proof                                 |
 | ------------------------------------------------------ | ---------------------------------------------------------------------- |
 | ![Daily 5-round F1 audit](./docs/media/daily-game.png) | ![Simpson paradox explorer and SQL](./docs/media/simpson-explorer.png) |
+
+---
+
+## Where AI fits, and where it does not
+
+There is **no language model in this repo today**. The claims in the game are built from templates over real data, and the question box is a deterministic parser. What is built is the part that has to be reliable: a verifier that takes a structured claim, the kind a model could be asked to return, and decides whether the data supports it. The reasoning is in [ADR 0001](./docs/decisions/0001-three-layer-verifier.md).
 
 ---
 
@@ -88,8 +94,8 @@ The repo ships a cleaned, deterministic snapshot built from **[OpenF1](https://o
 
 ```bash
 pnpm lint          # Biome lint + format check
-pnpm typecheck     # Strict TypeScript across all packages
-pnpm test          # Vitest suites (tokens, engine, web)
+pnpm typecheck     # Builds the shared packages, then strict TypeScript everywhere
+pnpm test          # Builds the shared packages, then Vitest (tokens, engine, web)
 pnpm eval          # 14-case F1 verifier evaluation suite
 pnpm bench         # DuckDB-WASM F1 query latency benchmark
 pnpm build         # Production build (apps/web/dist)
